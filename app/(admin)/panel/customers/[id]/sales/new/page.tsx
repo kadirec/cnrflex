@@ -25,7 +25,18 @@ export default async function NewSalePage({ params }: { params: Promise<{ id: st
         customerId={id}
         side={customer.kind}
         products={products}
-        initial={{ saleDate: todayIso(), kind: "sale", status: "delivered", items: [], vatRate: 0, notes: "" }}
+        initial={{
+          saleDate: todayIso(),
+          kind: "sale",
+          status: "delivered",
+          items: [],
+          vatRate: 0,
+          notes: "",
+          paymentMethod: null,
+          installments: null,
+          termDays: null,
+          financingFee: 0,
+        }}
       />
     </div>
   );

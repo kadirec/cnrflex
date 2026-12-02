@@ -7,7 +7,7 @@ import type {
   SaleStatus,
   SaleUnit,
 } from "@/lib/db/schema";
-import { round2 } from "@/lib/offer-calc";
+import { formatMoney, round2 } from "@/lib/offer-calc";
 
 export { formatMoney, formatNumber, formatOfferDate as formatDateTr, todayIso } from "@/lib/offer-calc";
 
@@ -45,10 +45,40 @@ export function isSaleStatus(v: string): v is SaleStatus {
 
 export type SaleTotals = { subtotal: number; vatTotal: number; total: number };
 
-export function computeSale(items: SaleItem[], vatRate: number): SaleTotals {
+/** subtotal yalnızca kalemlerdir; KDV, vade farkı dahil tutar üzerinden hesaplanır. */
+export function computeSale(items: SaleItem[], vatRate: number, financingFee = 0): SaleTotals {
   const subtotal = round2(items.reduce((s, it) => s + (it.quantity || 0) * (it.unitPrice || 0), 0));
-  const vatTotal = round2(subtotal * ((vatRate || 0) / 100));
-  return { subtotal, vatTotal, total: round2(subtotal + vatTotal) };
+  const base = round2(subtotal + (financingFee || 0));
+  const vatTotal = round2(base * ((vatRate || 0) / 100));
+  return { subtotal, vatTotal, total: round2(base + vatTotal) };
+}
+
+export const INSTALLMENT_OPTIONS = [1, 2, 3, 4, 6, 9, 12];
+export const TERM_DAY_OPTIONS = [30, 60, 90, 120];
+
+export const hasInstallments = (m: PaymentMethod | null) => m === "card";
+export const hasTerm = (m: PaymentMethod | null) => m !== "card" && m !== "cash";
+
+export const installmentLabel = (n: number) => (n <= 1 ? "Tek çekim" : `${n} Taksit`);
+
+export function dueDateAfter(saleDate: string, days: number): string {
+  const d = new Date(`${saleDate}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Örn. "Kredi Kartı · 3 Taksit" veya "Çek · 60 gün vade (31.01.2027)" */
+export function describeSaleTerms(
+  s: Pick<CustomerSale, "saleDate" | "paymentMethod" | "installments" | "termDays">,
+): string {
+  return [
+    s.paymentMethod ? PAYMENT_METHOD_LABELS[s.paymentMethod] : null,
+    s.installments ? installmentLabel(s.installments) : null,
+    s.termDays ? `${s.termDays} gün vade (${fmtDate(dueDateAfter(s.saleDate, s.termDays))})` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** Satışın cari bakiyesine etkisi: teslim edilen satış borç (+), iade alacak (−), sipariş/iptal 0. */
@@ -97,7 +127,14 @@ export function buildLedger(sales: CustomerSale[], payments: CustomerPayment[]):
         date: s.saleDate,
         type,
         title: formatSaleNo(s.id, s.saleDate),
-        description: summarizeItems(s.items) + (s.vatTotal > 0 ? ` · KDV %${s.vatRate} dahil` : ""),
+        description: [
+          summarizeItems(s.items),
+          describeSaleTerms(s),
+          s.financingFee > 0 ? `Vade farkı ${formatMoney(s.financingFee)}` : null,
+          s.vatTotal > 0 ? `KDV %${s.vatRate} dahil` : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         debit: isReturn ? 0 : s.total,
         credit: isReturn ? s.total : 0,
         counts: s.status === "delivered",

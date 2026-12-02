@@ -6,7 +6,7 @@ import { z } from "zod";
 import "@/lib/zod-tr";
 import { getSession } from "@/lib/auth";
 import { getDb, customers, customerSales, customerPayments } from "@/lib/db";
-import { computeSale } from "@/lib/customer-calc";
+import { computeSale, hasInstallments, hasTerm } from "@/lib/customer-calc";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -84,6 +84,10 @@ export async function deleteCustomer(id: number): Promise<Result> {
 /* ───── Satış / Sipariş ───── */
 
 const saleSchema = z.object({
+  paymentMethod: z.enum(["transfer", "cash", "card", "check", "note", "other"]).nullable(),
+  installments: z.number().int().min(1).max(36).nullable(),
+  termDays: z.number().int().min(1, "Vade en az 1 gün olmalı").max(720, "Vade en fazla 720 gün olabilir").nullable(),
+  financingFee: money(0),
   saleDate: isoDate,
   kind: z.enum(["sale", "return"]),
   status: z.enum(["order", "delivered", "cancelled"]),
@@ -111,7 +115,14 @@ export async function saveSale(customerId: number, input: SaleInput, id?: number
   if (!(await authed())) return { ok: false, error: "Yetkisiz" };
   const parsed = saleSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
-  const data = { ...parsed.data, ...computeSale(parsed.data.items, parsed.data.vatRate) };
+  const { paymentMethod, items, vatRate, financingFee } = parsed.data;
+  const data = {
+    ...parsed.data,
+    // Ödeme tipine uymayan taksit / vade bilgisi saklanmaz
+    installments: hasInstallments(paymentMethod) ? parsed.data.installments : null,
+    termDays: hasTerm(paymentMethod) ? parsed.data.termDays : null,
+    ...computeSale(items, vatRate, financingFee),
+  };
   const db = getDb();
 
   let savedId = id;

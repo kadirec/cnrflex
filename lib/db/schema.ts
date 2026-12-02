@@ -326,6 +326,14 @@ export const customerSales = pgTable(
     vatRate: numeric("vat_rate", { precision: 5, scale: 2, mode: "number" }).notNull().default(0),
     subtotal: numeric("subtotal", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
     vatTotal: numeric("vat_total", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+    /** Satışın ödeme tipi (bilgi; tahsilat kaydı oluşturmaz) */
+    paymentMethod: text("payment_method").$type<PaymentMethod>(),
+    /** Kredi kartı taksit sayısı (1 = tek çekim) */
+    installments: integer("installments"),
+    /** Vade (gün) */
+    termDays: integer("term_days"),
+    /** Vade farkı tutarı (KDV hariç) */
+    financingFee: numeric("financing_fee", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
     total: numeric("total", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
     notes: text("notes"),
     sourceOfferId: integer("source_offer_id").references(() => offers.id, { onDelete: "set null" }),

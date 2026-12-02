@@ -15,6 +15,7 @@ import {
   formatNumber,
   PAYMENT_METHOD_LABELS,
   summarizeItems,
+  describeSaleTerms,
   formatMoney,
   formatSaleNo,
   sideLabels,
@@ -227,6 +228,7 @@ function OrdersCard({ sales, customerId, side }: { sales: CustomerSale[]; custom
                         {s.kind === "return" && <span className="mr-1.5 rounded-full border border-rose-200 bg-rose-50 px-1.5 text-[10px] font-semibold text-rose-700">İADE</span>}
                         {summarizeItems(s.items)}
                       </div>
+                      {describeSaleTerms(s) && <div className="truncate text-xs text-slate-500">{describeSaleTerms(s)}</div>}
                       {s.notes && <div className="truncate text-xs italic text-amber-700">{s.notes}</div>}
                     </div>
                     <div>
@@ -270,6 +272,14 @@ function OrdersCard({ sales, customerId, side }: { sales: CustomerSale[]; custom
                             <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(it.quantity * it.unitPrice)}</td>
                           </tr>
                         ))}
+                        {s.financingFee > 0 && (
+                          <tr className="border-t border-slate-200/70 text-slate-600">
+                            <td className="px-3 py-1.5" colSpan={4}>
+                              Vade farkı
+                            </td>
+                            <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(s.financingFee)}</td>
+                          </tr>
+                        )}
                         {s.vatTotal > 0 && (
                           <tr className="border-t border-slate-200/70 text-slate-600">
                             <td className="px-3 py-1.5" colSpan={4}>

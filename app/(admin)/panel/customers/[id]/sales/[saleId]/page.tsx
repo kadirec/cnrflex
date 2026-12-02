@@ -38,6 +38,10 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
           items: sale.items,
           vatRate: sale.vatRate,
           notes: sale.notes ?? "",
+          paymentMethod: sale.paymentMethod,
+          installments: sale.installments,
+          termDays: sale.termDays,
+          financingFee: sale.financingFee,
         }}
       />
     </div>

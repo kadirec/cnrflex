@@ -12,11 +12,20 @@ import { cn } from "@/lib/utils";
 import { DecimalInput, Field } from "@/components/panel/offer-settings-fields";
 import { ProductPicker } from "@/components/panel/offer-form";
 import type { OfferProductOption } from "@/lib/offers";
-import type { CustomerKind, SaleItem, SaleKind, SaleStatus } from "@/lib/db/schema";
+import type { CustomerKind, PaymentMethod, SaleItem, SaleKind, SaleStatus } from "@/lib/db/schema";
 import { saveSale } from "@/lib/actions-customers";
 import {
   computeSale,
+  dueDateAfter,
+  formatDateTr,
   formatMoney,
+  hasInstallments,
+  hasTerm,
+  INSTALLMENT_OPTIONS,
+  installmentLabel,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
+  TERM_DAY_OPTIONS,
   SALE_STATUSES,
   SALE_STATUS_STYLES,
   SALE_UNITS,
@@ -30,6 +39,10 @@ export type SaleDraft = {
   items: SaleItem[];
   vatRate: number;
   notes: string;
+  paymentMethod: PaymentMethod | null;
+  installments: number | null;
+  termDays: number | null;
+  financingFee: number;
 };
 
 const selectCls = "h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm";
@@ -55,7 +68,10 @@ export function SaleForm({
   const updateItem = (i: number, patch: Partial<SaleItem>) =>
     set("items", d.items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
 
-  const totals = useMemo(() => computeSale(d.items, d.vatRate), [d.items, d.vatRate]);
+  const totals = useMemo(
+    () => computeSale(d.items, d.vatRate, d.financingFee),
+    [d.items, d.vatRate, d.financingFee],
+  );
 
   const onSave = () =>
     startTransition(async () => {
@@ -200,8 +216,103 @@ export function SaleForm({
             </div>
           )}
 
-          <div className="mt-4 ml-auto max-w-xs space-y-1 text-sm">
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Ödeme ve Vade</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Field label="Ödeme Tipi">
+              <select
+                value={d.paymentMethod ?? ""}
+                onChange={(e) => {
+                  const method = (e.target.value || null) as PaymentMethod | null;
+                  setD((x) => ({
+                    ...x,
+                    paymentMethod: method,
+                    installments: hasInstallments(method) ? (x.installments ?? 1) : null,
+                    termDays: hasTerm(method) ? x.termDays : null,
+                  }));
+                }}
+                className={selectCls}
+              >
+                <option value="">Belirtilmedi</option>
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m} value={m}>
+                    {PAYMENT_METHOD_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            {hasInstallments(d.paymentMethod) && (
+              <Field label="Taksit">
+                <select
+                  value={d.installments ?? 1}
+                  onChange={(e) => set("installments", Number(e.target.value))}
+                  className={selectCls}
+                >
+                  {INSTALLMENT_OPTIONS.map((n) => (
+                    <option key={n} value={n}>
+                      {installmentLabel(n)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+
+            {hasTerm(d.paymentMethod) && (
+              <Field label="Vade (gün) — peşinse boş bırakın">
+                <DecimalInput
+                  value={d.termDays}
+                  placeholder="Peşin"
+                  onChange={(v) => set("termDays", v ? Math.round(v) : null)}
+                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {TERM_DAY_OPTIONS.map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      onClick={() => set("termDays", d.termDays === days ? null : days)}
+                      className={cn(
+                        "rounded-full border px-2.5 py-0.5 text-xs font-medium transition",
+                        d.termDays === days
+                          ? "border-brand-900 bg-brand-900 text-white"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300",
+                      )}
+                    >
+                      {days} gün
+                    </button>
+                  ))}
+                </div>
+                {d.termDays && d.saleDate ? (
+                  <p className="text-xs text-amber-700">Vade tarihi: {formatDateTr(dueDateAfter(d.saleDate, d.termDays))}</p>
+                ) : null}
+              </Field>
+            )}
+
+            <Field label={d.vatRate > 0 ? "Vade Farkı Tutarı ₺ (KDV hariç)" : "Vade Farkı Tutarı ₺"}>
+              <DecimalInput
+                value={d.financingFee || null}
+                placeholder="0,00"
+                onChange={(v) => set("financingFee", v ?? 0)}
+              />
+              <p className="text-xs text-slate-500">
+                Genel toplama eklenir{d.vatRate > 0 ? ", KDV'si ayrıca hesaplanır" : ""}.
+              </p>
+            </Field>
+          </div>
+          <p className="text-xs text-slate-500">
+            Ödeme tipi bu belgenin bilgisidir; alınan veya yapılan ödeme bakiyeye yalnızca &quot;{L.addPayment}&quot; ile
+            işlenir.
+          </p>
+
+          <div className="ml-auto max-w-xs space-y-1 border-t border-slate-100 pt-3 text-sm">
             <Row label="Ara Toplam" value={formatMoney(totals.subtotal)} />
+            {d.financingFee > 0 && <Row label="Vade Farkı" value={formatMoney(d.financingFee)} />}
             {d.vatRate > 0 && <Row label={`KDV (%${d.vatRate})`} value={formatMoney(totals.vatTotal)} />}
             <Row label={d.kind === "return" ? "İade Toplamı" : "Genel Toplam"} value={formatMoney(totals.total)} strong />
           </div>
