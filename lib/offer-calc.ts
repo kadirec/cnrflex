@@ -1,3 +1,4 @@
+import { ROLL_UNIT_LABELS } from "@/lib/units";
 import type { OfferInstallment, OfferItem, OfferSettings } from "@/lib/db/schema";
 
 export const DEFAULT_OFFER_NOTES = [
@@ -91,6 +92,11 @@ export const formatMoney = (n: number) => moneyFmt.format(round2(n));
 export const formatNumber = (n: number) => numFmt.format(n);
 export const formatPercent = (n: number) => `${pctFmt.format(n)}%`;
 export const formatRate = (n: number) => `${numFmt.format(n)}%`;
+
+export function formatPackage(item: OfferItem): string {
+  if (!item.packageSize) return "";
+  return `${formatNumber(item.packageSize)} ${ROLL_UNIT_LABELS.tr[item.packageUnit ?? "MT"]}`;
+}
 
 export function formatOfferNo(id: number, offerDate: string): string {
   return `TKF-${offerDate.slice(0, 4)}-${String(id).padStart(4, "0")}`;

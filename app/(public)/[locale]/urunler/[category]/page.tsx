@@ -9,6 +9,7 @@ import { stripHtml } from "@/lib/sanitize";
 import { CustomRequestSection } from "@/components/sections/CustomRequestSection";
 import { QuickAddButton } from "@/components/product/quick-add-button";
 import { RollIcon } from "@/components/product/roll-icon";
+import { formatRoll, meterRollLength } from "@/lib/units";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { ProductItemListJsonLd } from "@/components/seo/ProductItemListJsonLd";
 import { getDictionary, hasLocale } from "../../dictionaries";
@@ -145,7 +146,7 @@ export default async function CategoryPage(props: PageProps<"/[locale]/urunler/[
                       slug={product.slug}
                       categoryName={category.name[locale]}
                       categorySlug={category.slug}
-                      rollLength={product.rollLength ?? null}
+                      rollLength={meterRollLength(product)}
                     />
                   </div>
                   <Link
@@ -159,7 +160,7 @@ export default async function CategoryPage(props: PageProps<"/[locale]/urunler/[
                       {product.rollLength && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 border border-brand-100 px-2 py-0.5 text-[10px] font-semibold text-brand-700">
                           <RollIcon className="w-3 h-3 text-accent-600" />
-                          {product.rollLength} MT
+                          {formatRoll(product.rollLength, product.rollUnit, locale)}
                         </span>
                       )}
                     </div>

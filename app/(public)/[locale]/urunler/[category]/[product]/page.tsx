@@ -10,6 +10,7 @@ import { ProductGallery } from "@/components/product/product-gallery";
 import { AddToQuoteButton } from "@/components/product/add-to-quote-button";
 import { SimilarProductsCarousel } from "@/components/product/similar-products-carousel";
 import { RollIcon } from "@/components/product/roll-icon";
+import { formatRoll, meterRollLength } from "@/lib/units";
 import { ProductStickyBar } from "@/components/product/product-sticky-bar";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { ProductJsonLd } from "@/components/seo/ProductJsonLd";
@@ -91,10 +92,12 @@ export default async function ProductPage(
                 <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand-50 border border-brand-100 px-3.5 py-1.5 text-sm">
                   <RollIcon className="w-4 h-4 text-accent-600" />
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-500">
-                    {locale === "tr" ? "Top Sarımı" : "Roll Length"}
+                    {(product.rollUnit ?? "MT") === "MT"
+                      ? locale === "tr" ? "Top Sarımı" : "Roll Length"
+                      : locale === "tr" ? "Paket Bilgisi" : "Packaging"}
                   </span>
                   <span className="text-brand-950 font-semibold">
-                    {product.rollLength} MT
+                    {formatRoll(product.rollLength, product.rollUnit, locale)}
                   </span>
                 </div>
               )}
@@ -110,7 +113,7 @@ export default async function ProductPage(
                 slug={product.slug}
                 categoryName={category.name[locale]}
                 categorySlug={category.slug}
-                rollLength={product.rollLength ?? null}
+                rollLength={meterRollLength(product)}
                 label={dict.nav.getQuote}
               />
               <Link
@@ -172,7 +175,7 @@ export default async function ProductPage(
         image={product.image ?? null}
         categoryName={category.name[locale]}
         categorySlug={category.slug}
-        rollLength={product.rollLength ?? null}
+        rollLength={meterRollLength(product)}
         quoteLabel={dict.nav.getQuote}
         contactLabel={dict.nav.contact}
       />

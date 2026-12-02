@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import "@/lib/zod-tr";
+import { ROLL_UNITS } from "@/lib/units";
 import { getSession } from "@/lib/auth";
 import { getDb, offers, offerDefaults, quotes } from "@/lib/db";
 
@@ -22,6 +23,7 @@ const itemSchema = z.object({
   image: z.string().max(1000).nullable().optional(),
   quantity: num(0, 100_000_000),
   packageSize: num(0, 1_000_000).nullable().optional(),
+  packageUnit: z.enum(ROLL_UNITS).optional(),
   unitPrice: num(0, 10_000_000),
   cardPrices: z.record(z.string(), num(0, 10_000_000)).optional(),
 });

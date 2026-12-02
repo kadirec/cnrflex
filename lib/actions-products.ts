@@ -9,6 +9,7 @@ import { getSession } from "@/lib/auth";
 import { getDb, products, type ProductSpec } from "@/lib/db";
 import { PRODUCTS_CACHE_TAG } from "@/lib/products";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { ROLL_UNITS } from "@/lib/units";
 import { slugify } from "@/lib/slug";
 
 const specSchema = z.object({
@@ -29,6 +30,7 @@ const productSchema = z.object({
   rollLength: z
     .union([z.coerce.number().int().min(1).max(100000), z.literal("").transform(() => null), z.null()])
     .nullable(),
+  rollUnit: z.enum(ROLL_UNITS).default("MT"),
   sortOrder: z.coerce.number().int().default(0),
   specs: z.array(specSchema).max(30).optional().nullable(),
 });
@@ -88,6 +90,7 @@ function parseFormData(fd: FormData) {
     imageUrl: images?.[0] ?? null,
     images,
     rollLength: get("rollLength") || null,
+    rollUnit: get("rollUnit") || "MT",
     sortOrder: get("sortOrder") || "0",
     specs,
   };

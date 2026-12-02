@@ -11,6 +11,7 @@ import {
   type OfferSettings,
 } from "@/lib/db";
 import { getQuote } from "@/lib/quotes";
+import type { RollUnit } from "@/lib/units";
 import { DEFAULT_OFFER_SETTINGS, DEFAULT_OFFER_NOTES, todayIso } from "@/lib/offer-calc";
 
 export async function listOffers(input: { q?: string; limit?: number } = {}): Promise<Offer[]> {
@@ -78,6 +79,7 @@ export type OfferProductOption = {
   name: string;
   image: string | null;
   rollLength: number | null;
+  rollUnit: RollUnit;
   categoryName: string;
 };
 
@@ -91,6 +93,7 @@ export async function listOfferProducts(): Promise<OfferProductOption[]> {
       imageUrl: products.imageUrl,
       images: products.images,
       rollLength: products.rollLength,
+      rollUnit: products.rollUnit,
       categoryName: categories.nameTr,
     })
     .from(products)
@@ -102,6 +105,7 @@ export async function listOfferProducts(): Promise<OfferProductOption[]> {
     name: r.name,
     image: (Array.isArray(r.images) && r.images[0]) || r.imageUrl || null,
     rollLength: r.rollLength,
+    rollUnit: r.rollUnit,
     categoryName: r.categoryName,
   }));
 }
@@ -169,25 +173,28 @@ export async function buildOfferDraft(fromQuoteId?: number): Promise<OfferDraft>
       draft.email = quote.email ?? "";
       const quoteItems = quote.items ?? [];
       const ids = quoteItems.map((it) => it.productId).filter((x): x is number => typeof x === "number");
-      const rollById = new Map<number, number | null>();
+      const rollById = new Map<number, { length: number | null; unit: RollUnit }>();
       if (ids.length > 0) {
         const rows = await db
-          .select({ id: products.id, rollLength: products.rollLength })
+          .select({ id: products.id, rollLength: products.rollLength, rollUnit: products.rollUnit })
           .from(products)
           .where(inArray(products.id, ids));
-        for (const r of rows) rollById.set(r.id, r.rollLength);
+        for (const r of rows) rollById.set(r.id, { length: r.rollLength, unit: r.rollUnit });
       }
       draft.items = quoteItems.map((it) => {
         const parsed = parseQuoteQuantity(it.quantity);
         const fromRolls = it.rollCount && it.rollLength ? it.rollCount * it.rollLength : null;
+        const quoted = it.rollLength ?? parsed.rollLength;
+        const catalog = it.productId ? rollById.get(it.productId) : undefined;
         return {
           productId: it.productId ?? null,
           code: it.code,
           name: it.name,
           image: it.image ?? null,
           quantity: fromRolls ?? parsed.total ?? 0,
-          packageSize:
-            it.rollLength ?? parsed.rollLength ?? (it.productId ? rollById.get(it.productId) ?? null : null),
+          // Talepteki top sarımı her zaman metredir; yoksa üründeki değer ve birimi
+          packageSize: quoted ?? catalog?.length ?? null,
+          packageUnit: quoted ? "MT" : catalog?.unit,
           unitPrice: 0,
         };
       });

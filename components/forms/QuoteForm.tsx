@@ -27,6 +27,7 @@ import {
 import { type Locale, localePrefix } from "@/lib/site";
 import type { Dictionary } from "@/app/(public)/[locale]/dictionaries";
 import type { PickerProduct } from "@/lib/products";
+import { meterRollLength } from "@/lib/units";
 import { useQuoteCart, type CartItem } from "@/components/cart/QuoteCartContext";
 import { cn } from "@/lib/utils";
 import { PhoneField, PHONE_REGEX } from "./PhoneField";
@@ -1258,7 +1259,7 @@ function FormStyles() {
 }
 
 function toCartFields(p: PickerProduct, locale: Locale): Omit<CartItem, "key"> {
-  const rollLength = p.rollLength ?? null;
+  const rollLength = meterRollLength(p);
   const rollCount = rollLength ? 1 : null;
   const quantity = buildRollQuantity(rollCount, rollLength, locale);
   return {

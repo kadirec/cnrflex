@@ -8,6 +8,7 @@ import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { stripHtml } from "@/lib/sanitize";
 import { QuickAddButton } from "@/components/product/quick-add-button";
 import { RollIcon } from "@/components/product/roll-icon";
+import { formatRoll, meterRollLength } from "@/lib/units";
 import { type Locale, localePrefix } from "@/lib/site";
 import type { Product, Category } from "@/lib/products";
 
@@ -141,7 +142,7 @@ export function SimilarProductsCarousel({
                 slug={p.slug}
                 categoryName={category.name[locale]}
                 categorySlug={category.slug}
-                rollLength={p.rollLength ?? null}
+                rollLength={meterRollLength(p)}
               />
             </div>
             <Link
@@ -155,7 +156,7 @@ export function SimilarProductsCarousel({
                 {p.rollLength && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 border border-brand-100 px-2 py-0.5 text-[10px] font-semibold text-brand-700">
                     <RollIcon className="w-3 h-3 text-accent-600" />
-                    {p.rollLength} MT
+                    {formatRoll(p.rollLength, p.rollUnit, locale)}
                   </span>
                 )}
               </div>

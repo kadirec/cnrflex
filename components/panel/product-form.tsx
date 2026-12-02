@@ -15,6 +15,7 @@ import { SpecsEditor } from "@/components/panel/specs-editor";
 import { RichTextEditor } from "@/components/panel/rich-text-editor";
 import { translateToEn } from "@/lib/actions-translate";
 import { slugify } from "@/lib/slug";
+import { ROLL_UNITS, ROLL_UNIT_LABELS, type RollUnit } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/lib/db";
 import type { ProductFormState } from "@/lib/actions-products";
@@ -31,7 +32,8 @@ const PRODUCT_FIELD_LABELS: Record<string, string> = {
   descriptionEn: "Açıklama (EN)",
   imageUrl: "Kapak görseli",
   images: "Görseller",
-  rollLength: "Top sarımı (MT)",
+  rollLength: "Top sarımı / paket",
+  rollUnit: "Birim",
   sortOrder: "Sıra",
   specs: "Teknik özellikler",
 };
@@ -62,6 +64,7 @@ export function ProductForm({ product, categories, action, mode, defaultCategory
   const [descriptionEn, setDescriptionEn] = useState(product?.descriptionEn ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(!!product);
+  const [rollUnit, setRollUnit] = useState<RollUnit>(product?.rollUnit ?? "MT");
   const [categoryId, setCategoryId] = useState<string>(
     String(product?.categoryId ?? defaultCategoryId ?? categories[0]?.id ?? ""),
   );
@@ -262,18 +265,33 @@ export function ProductForm({ product, categories, action, mode, defaultCategory
                 />
               </Field>
               <Field
-                label="Top sarımı (MT)"
-                error={fe.rollLength}
-                hint="Bir topta kaç metre olduğunu girin. Boş bırakılabilir."
+                label="Top sarımı / paket"
+                error={fe.rollLength ?? fe.rollUnit}
+                hint="Örn. 100 MT veya 2 Paket. Boş bırakılabilir."
               >
-                <Input
-                  name="rollLength"
-                  type="number"
-                  min={1}
-                  step={1}
-                  defaultValue={product?.rollLength ?? ""}
-                  placeholder="Örn. 50"
-                />
+                <div className="flex gap-2">
+                  <Input
+                    name="rollLength"
+                    type="number"
+                    min={1}
+                    step={1}
+                    defaultValue={product?.rollLength ?? ""}
+                    placeholder="Örn. 50"
+                  />
+                  <select
+                    name="rollUnit"
+                    value={rollUnit}
+                    onChange={(e) => setRollUnit(e.target.value as RollUnit)}
+                    aria-label="Birim"
+                    className="h-8 shrink-0 rounded-lg border border-input bg-transparent px-2 text-sm"
+                  >
+                    {ROLL_UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u === "MT" ? "Metre" : ROLL_UNIT_LABELS.tr[u]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </Field>
               <Field label="Sıra">
                 <Input name="sortOrder" type="number" min={0} defaultValue={product?.sortOrder ?? 0} />

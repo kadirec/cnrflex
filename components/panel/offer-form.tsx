@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { ROLL_UNIT_LABELS, type RollUnit } from "@/lib/units";
 import { saveOffer } from "@/lib/actions-offers";
 import type { OfferDraft, OfferProductOption } from "@/lib/offers";
 import type { OfferItem } from "@/lib/db/schema";
@@ -58,6 +59,7 @@ export function OfferForm({ offerId, initial, products }: Props) {
         image: p.image,
         quantity: 0,
         packageSize: p.rollLength,
+        packageUnit: p.rollUnit,
         unitPrice: 0,
       },
     ]);
@@ -143,14 +145,14 @@ export function OfferForm({ offerId, initial, products }: Props) {
             </div>
           ) : (
             <div className="overflow-x-auto -mx-2">
-              <table className="w-full text-sm min-w-[900px]">
+              <table className="w-full text-sm min-w-[980px]">
                 <thead>
                   <tr className="text-[11px] uppercase tracking-wider text-slate-500 text-left">
                     <th className="px-2 py-2 w-14"></th>
                     <th className="px-2 py-2 w-40">Ürün Kodu</th>
                     <th className="px-2 py-2">Ürün Adı / Açıklama</th>
                     <th className="px-2 py-2 w-28">Sipariş (MT)</th>
-                    <th className="px-2 py-2 w-24">Paket (MT)</th>
+                    <th className="px-2 py-2 w-44">Paket</th>
                     <th className="px-2 py-2 w-28">Birim Fiyat ₺</th>
                     {s.showCard &&
                       s.installments.map((inst) => (
@@ -185,10 +187,24 @@ export function OfferForm({ offerId, initial, products }: Props) {
                         <DecimalInput value={it.quantity} onChange={(v) => updateItem(i, { quantity: v ?? 0 })} />
                       </td>
                       <td className="px-2 py-2">
-                        <DecimalInput
-                          value={it.packageSize ?? null}
-                          onChange={(v) => updateItem(i, { packageSize: v })}
-                        />
+                        <div className="flex gap-1">
+                          <DecimalInput
+                            value={it.packageSize ?? null}
+                            onChange={(v) => updateItem(i, { packageSize: v })}
+                          />
+                          <select
+                            value={it.packageUnit ?? "MT"}
+                            onChange={(e) => updateItem(i, { packageUnit: e.target.value as RollUnit })}
+                            aria-label="Paket birimi"
+                            className="h-8 shrink-0 rounded-lg border border-input bg-transparent px-1.5 text-sm"
+                          >
+                            {Object.entries(ROLL_UNIT_LABELS.tr).map(([value, label]) => (
+                              <option key={value} value={value}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </td>
                       <td className="px-2 py-2">
                         <DecimalInput value={it.unitPrice} onChange={(v) => updateItem(i, { unitPrice: v ?? 0 })} />

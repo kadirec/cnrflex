@@ -10,6 +10,7 @@ import {
   formatMoney,
   formatNumber,
   formatOfferDate,
+  formatPackage,
   formatPercent,
   formatRate,
 } from "@/lib/offer-calc";
@@ -86,7 +87,7 @@ export function OfferDocument({
     { key: "code", title: "ÜRÜN KODU", w: 1.4 },
     { key: "name", title: "ÜRÜN ADI / AÇIKLAMA", w: 1.9 },
     { key: "qty", title: "SİPARİŞ METRE", w: 0.9 },
-    { key: "pkg", title: "PAKET İÇERİK\nBİLGİSİ (MT)", w: 0.9 },
+    { key: "pkg", title: "PAKET\nBİLGİSİ", w: 0.9 },
     { key: "unit", title: "BİRİM FİYATI", w: 0.9 },
     ...insts.map((i) => ({ key: `c${i.count}`, title: `KREDİ KARTI\n${i.count} TAKSİT`, w: 1.15 })),
   ];
@@ -173,7 +174,7 @@ export function OfferDocument({
                 <Text style={s.center}>{formatNumber(it.quantity)}</Text>
               </View>
               <View style={[s.cell, { flex: productCols[4].w }]}>
-                <Text style={s.center}>{it.packageSize ? formatNumber(it.packageSize) : ""}</Text>
+                <Text style={s.center}>{formatPackage(it)}</Text>
               </View>
               <View style={[s.cell, { flex: productCols[5].w }]}>
                 <Text style={s.center}>{formatMoney(it.unitPrice)}</Text>

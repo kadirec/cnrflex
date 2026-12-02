@@ -1,5 +1,6 @@
 import { pgTable, serial, text, integer, timestamp, jsonb, boolean, uniqueIndex, index, numeric, date, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
+import type { RollUnit } from "../units";
 
 export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
@@ -39,6 +40,7 @@ export const products = pgTable(
     imageUrl: text("image_url"),
     images: jsonb("images").$type<string[]>(),
     rollLength: integer("roll_length"),
+    rollUnit: text("roll_unit").$type<RollUnit>().notNull().default("MT"),
     specs: jsonb("specs").$type<ProductSpec[]>(),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -196,8 +198,10 @@ export type OfferItem = {
   image?: string | null;
   /** Sipariş miktarı (metre) */
   quantity: number;
-  /** Paket içerik bilgisi (metre) */
+  /** Paket bilgisi: birimine göre metre, adet veya paket */
   packageSize?: number | null;
+  /** packageSize birimi; boşsa MT */
+  packageUnit?: RollUnit;
   /** KDV hariç peşin birim fiyat */
   unitPrice: number;
   /** Taksit sayısına göre elle girilmiş kart birim fiyatı (boşsa orandan hesaplanır) */

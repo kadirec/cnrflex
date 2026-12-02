@@ -8,6 +8,7 @@ import {
   type ProductSpec,
 } from "@/lib/db";
 import type { Locale } from "@/lib/site";
+import type { RollUnit } from "@/lib/units";
 
 export const PRODUCTS_CACHE_TAG = "products-catalog";
 
@@ -22,6 +23,7 @@ export type Product = {
   image?: string | null;
   images: string[];
   rollLength?: number | null;
+  rollUnit?: RollUnit;
   specs?: ProductSpec[] | null;
   updatedAt: Date;
 };
@@ -60,6 +62,7 @@ function toProduct(p: ProdRow): Product {
     image: cover,
     images: gallery.length > 0 ? gallery : cover ? [cover] : [],
     rollLength: p.rollLength,
+    rollUnit: p.rollUnit,
     specs: p.specs,
     updatedAt: toDate(p.updatedAt),
   };
@@ -163,6 +166,7 @@ export type PickerProduct = {
   name: Translated;
   image: string | null;
   rollLength: number | null;
+  rollUnit?: RollUnit;
   categoryId: number;
   categorySlug: string;
   categoryName: Translated;
@@ -182,6 +186,7 @@ export async function getPickerProducts(): Promise<PickerProduct[]> {
         name: p.name,
         image: p.image ?? null,
         rollLength: p.rollLength ?? null,
+        rollUnit: p.rollUnit,
         categoryId: c.id,
         categorySlug: c.slug,
         categoryName: c.name,
