@@ -3,7 +3,7 @@ import { cardUnitPrice, computeOffer, DEFAULT_OFFER_SETTINGS, formatMoney, forma
 import { computeSale, installmentLabel } from "@/lib/customer-calc";
 import type { SaleDraft } from "@/components/panel/sale-form";
 
-export type OfferSaleOption = { key: string; label: string; total: number };
+export type OfferSaleOption = { key: string; label: string; total: number; inOffer: boolean };
 
 type Terms = {
   paymentMethod: PaymentMethod | null;
@@ -11,18 +11,35 @@ type Terms = {
   termDays: number | null;
 };
 
-type Variant = Terms & { key: string; label: string; prices: number[]; financingFee: number; note?: string };
+type Variant = Terms & {
+  key: string;
+  label: string;
+  prices: number[];
+  financingFee: number;
+  /** Teklifte müşteriye gösterildi mi */
+  inOffer: boolean;
+  note?: string;
+};
 
 const settingsOf = (offer: Offer) => ({ ...DEFAULT_OFFER_SETTINGS, ...offer.settings });
 
-/** Teklifte sunulan ödeme seçenekleri; müşterinin kabul ettiği satışa aktarılır. */
+/** Satışa aktarılabilecek ödeme seçenekleri. Çek / senet, teklifte kapalı olsa da teklifin oranlarıyla sunulur. */
 function variants(offer: Offer): Variant[] {
   const s = settingsOf(offer);
   const items = offer.items ?? [];
   const cash = items.map((it) => it.unitPrice);
   const calc = computeOffer(items, s);
   const out: Variant[] = [
-    { key: "cash", label: "Peşin", paymentMethod: null, installments: null, termDays: null, prices: cash, financingFee: 0 },
+    {
+      key: "cash",
+      label: "Peşin",
+      paymentMethod: null,
+      installments: null,
+      termDays: null,
+      prices: cash,
+      financingFee: 0,
+      inOffer: true,
+    },
   ];
 
   if (s.showCard) {
@@ -38,22 +55,29 @@ function variants(offer: Offer): Variant[] {
         // Elle girilen kart fiyatı peşinin altındaysa fark eksiye düşer; o durumda kart fiyatları yazılır
         prices: fee >= 0 ? cash : items.map((it) => cardUnitPrice(it, inst)),
         financingFee: Math.max(0, fee),
+        inOffer: true,
       });
     }
   }
 
-  if (s.showDeferred) {
+  const instruments = [
+    { method: "check", label: "Çek" },
+    { method: "note", label: "Senet" },
+  ] as const;
+  for (const ins of instruments) {
+    const inOffer = s.showDeferred && s.deferredLabel === ins.label;
     for (const d of calc.deferred) {
       out.push({
-        key: `term-${d.days}`,
-        label: `${s.deferredLabel} · ${d.days} gün vade`,
-        paymentMethod: s.deferredLabel === "Çek" ? "check" : "note",
+        key: `${ins.method}-${d.days}`,
+        label: `${ins.label} · ${d.days} gün vade`,
+        paymentMethod: ins.method,
         installments: null,
         termDays: d.days,
         prices: cash,
         financingFee: round2(calc.cash.subtotal * (d.rate / 100)),
+        inOffer,
         note:
-          s.downPaymentRate > 0
+          inOffer && s.downPaymentRate > 0
             ? `Teklifteki peşinat (%${s.downPaymentRate}): ${formatMoney(d.downPayment)} — alındığında tahsilat olarak girin.`
             : undefined,
       });
@@ -78,6 +102,7 @@ export function offerSaleOptions(offer: Offer): OfferSaleOption[] {
   return variants(offer).map((v) => ({
     key: v.key,
     label: v.label,
+    inOffer: v.inOffer,
     total: computeSale(saleItems(offer, v.prices), vatRate, v.financingFee).total,
   }));
 }

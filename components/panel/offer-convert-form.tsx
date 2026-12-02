@@ -99,11 +99,16 @@ export function OfferConvertForm({
               )}
             >
               <input type="radio" name="option" checked={option === o.key} onChange={() => setOption(o.key)} />
-              <span className="flex-1 font-medium text-slate-900">{o.label}</span>
+              <span className="flex-1 font-medium text-slate-900">
+                {o.label}
+                {!o.inOffer && <span className="ml-2 text-xs font-normal text-slate-400">teklifte gösterilmedi</span>}
+              </span>
               <span className="tabular-nums font-semibold">{formatMoney(o.total)}</span>
             </label>
           ))}
-          <p className="text-xs text-slate-500">Tutarlar KDV dahil genel toplamdır.</p>
+          <p className="text-xs text-slate-500">
+            Tutarlar KDV dahil genel toplamdır. Çek / senet vade farkı bu teklifin aylık oranıyla hesaplanır.
+          </p>
         </CardContent>
       </Card>
 
