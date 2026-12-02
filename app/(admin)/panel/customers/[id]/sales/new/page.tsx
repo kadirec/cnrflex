@@ -2,12 +2,19 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/panel/page-header";
 import { SaleForm } from "@/components/panel/sale-form";
 import { getCustomer } from "@/lib/customers";
-import { getOfferDefaults, listOfferProducts } from "@/lib/offers";
+import { getOffer, getOfferDefaults, listOfferProducts } from "@/lib/offers";
+import { offerToSaleDraft } from "@/lib/offer-to-sale";
 import { sideLabels, todayIso } from "@/lib/customer-calc";
 
 export const metadata = { title: "Yeni Satış — Panel" };
 
-export default async function NewSalePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function NewSalePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ offer?: string; option?: string }>;
+}) {
   const { id: idRaw } = await params;
   const id = Number(idRaw);
   if (!Number.isInteger(id)) notFound();
@@ -17,6 +24,22 @@ export default async function NewSalePage({ params }: { params: Promise<{ id: st
     getOfferDefaults(),
   ]);
   if (!customer) notFound();
+
+  const query = await searchParams;
+  const offerId = Number(query.offer);
+  const offer = customer.kind === "customer" && Number.isInteger(offerId) && offerId > 0 ? await getOffer(offerId) : undefined;
+  const blank = {
+    saleDate: todayIso(),
+    kind: "sale" as const,
+    status: "delivered" as const,
+    items: [],
+    vatRate: 0,
+    notes: "",
+    paymentMethod: null,
+    installments: null,
+    termDays: null,
+    financingFee: 0,
+  };
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -30,18 +53,7 @@ export default async function NewSalePage({ params }: { params: Promise<{ id: st
         side={customer.kind}
         products={products}
         rates={defaults.settings}
-        initial={{
-          saleDate: todayIso(),
-          kind: "sale",
-          status: "delivered",
-          items: [],
-          vatRate: 0,
-          notes: "",
-          paymentMethod: null,
-          installments: null,
-          termDays: null,
-          financingFee: 0,
-        }}
+        initial={offer ? offerToSaleDraft(offer, query.option ?? "cash", todayIso()) : blank}
       />
     </div>
   );

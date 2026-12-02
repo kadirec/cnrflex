@@ -138,6 +138,15 @@ export async function getSale(id: number): Promise<CustomerSale | undefined> {
   return row;
 }
 
+/** Bir tekliften oluşturulmuş satışlar */
+export async function listSalesByOffer(offerId: number): Promise<CustomerSale[]> {
+  return getDb()
+    .select()
+    .from(customerSales)
+    .where(eq(customerSales.sourceOfferId, offerId))
+    .orderBy(desc(customerSales.createdAt));
+}
+
 export type SaleListRow = CustomerSale & { customerName: string; customerCode: string | null };
 
 export async function listAllSales(

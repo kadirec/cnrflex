@@ -46,6 +46,7 @@ export type SaleDraft = {
   installments: number | null;
   termDays: number | null;
   financingFee: number;
+  sourceOfferId?: number | null;
 };
 
 const selectCls = "h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm";
@@ -77,7 +78,8 @@ export function SaleForm({
   const rate = financingRate(d, rates);
   // Kayıtlı bir belgede tutar güncel oranla uyuşmuyorsa elle girilmiş sayılır; açınca değişmez.
   const [manualFee, setManualFee] = useState(() => {
-    if (!saleId) return false;
+    // Tekliften gelen vade farkı, güncel oranlarla ezilmemeli
+    if (!saleId) return initial.financingFee > 0;
     const saved = financingRate(initial, rates);
     return saved == null || financingFeeFor(computeSale(initial.items, 0).subtotal, saved) !== initial.financingFee;
   });

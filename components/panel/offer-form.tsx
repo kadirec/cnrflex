@@ -5,7 +5,7 @@ import { OfferSettingsFields, DecimalInput, Field } from "@/components/panel/off
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Search, Trash2, Save, FileDown, PackagePlus, Settings2, Eye, ImagePlus, Loader2, X } from "lucide-react";
+import { Search, Trash2, Save, FileDown, PackagePlus, Settings2, Eye, ImagePlus, Loader2, X, ShoppingCart } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -390,6 +390,20 @@ export function OfferForm({ offerId, initial, products }: Props) {
             className={buttonVariants({ variant: "outline", size: "lg" })}
           >
             <FileDown /> PDF İndir
+          </a>
+        )}
+        {offerId && (
+          <a
+            href={`/panel/quotes/offers/${offerId}/convert`}
+            onClick={(e) => {
+              if (dirty || uploading.length > 0) {
+                e.preventDefault();
+                toast.warning("Kaydedilmemiş değişiklikler var. Satışa dönüştürmek için önce kaydedin.");
+              }
+            }}
+            className={buttonVariants({ variant: "outline", size: "lg" })}
+          >
+            <ShoppingCart /> Satışa Dönüştür
           </a>
         )}
         <Button type="button" size="lg" onClick={onSave} disabled={pending || uploading.length > 0}>

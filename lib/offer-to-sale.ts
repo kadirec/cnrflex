@@ -1,0 +1,103 @@
+import type { Offer, PaymentMethod, SaleItem } from "@/lib/db/schema";
+import { cardUnitPrice, computeOffer, DEFAULT_OFFER_SETTINGS, formatMoney, formatOfferNo, round2 } from "@/lib/offer-calc";
+import { computeSale, installmentLabel } from "@/lib/customer-calc";
+import type { SaleDraft } from "@/components/panel/sale-form";
+
+export type OfferSaleOption = { key: string; label: string; total: number };
+
+type Terms = {
+  paymentMethod: PaymentMethod | null;
+  installments: number | null;
+  termDays: number | null;
+};
+
+type Variant = Terms & { key: string; label: string; prices: number[]; financingFee: number; note?: string };
+
+const settingsOf = (offer: Offer) => ({ ...DEFAULT_OFFER_SETTINGS, ...offer.settings });
+
+/** Teklifte sunulan ödeme seçenekleri; müşterinin kabul ettiği satışa aktarılır. */
+function variants(offer: Offer): Variant[] {
+  const s = settingsOf(offer);
+  const items = offer.items ?? [];
+  const cash = items.map((it) => it.unitPrice);
+  const calc = computeOffer(items, s);
+  const out: Variant[] = [
+    { key: "cash", label: "Peşin", paymentMethod: null, installments: null, termDays: null, prices: cash, financingFee: 0 },
+  ];
+
+  if (s.showCard) {
+    for (const inst of s.installments) {
+      const subtotal = calc.card.find((c) => c.count === inst.count)?.subtotal ?? calc.cash.subtotal;
+      const fee = round2(subtotal - calc.cash.subtotal);
+      out.push({
+        key: `card-${inst.count}`,
+        label: `Kredi Kartı · ${installmentLabel(inst.count)}`,
+        paymentMethod: "card",
+        installments: inst.count,
+        termDays: null,
+        // Elle girilen kart fiyatı peşinin altındaysa fark eksiye düşer; o durumda kart fiyatları yazılır
+        prices: fee >= 0 ? cash : items.map((it) => cardUnitPrice(it, inst)),
+        financingFee: Math.max(0, fee),
+      });
+    }
+  }
+
+  if (s.showDeferred) {
+    for (const d of calc.deferred) {
+      out.push({
+        key: `term-${d.days}`,
+        label: `${s.deferredLabel} · ${d.days} gün vade`,
+        paymentMethod: s.deferredLabel === "Çek" ? "check" : "note",
+        installments: null,
+        termDays: d.days,
+        prices: cash,
+        financingFee: round2(calc.cash.subtotal * (d.rate / 100)),
+        note:
+          s.downPaymentRate > 0
+            ? `Teklifteki peşinat (%${s.downPaymentRate}): ${formatMoney(d.downPayment)} — alındığında tahsilat olarak girin.`
+            : undefined,
+      });
+    }
+  }
+  return out;
+}
+
+function saleItems(offer: Offer, prices: number[]): SaleItem[] {
+  return (offer.items ?? []).map((it, i) => ({
+    productId: it.productId ?? null,
+    code: it.code,
+    name: it.name,
+    unit: it.unit ?? "MT",
+    quantity: it.quantity,
+    unitPrice: prices[i],
+  }));
+}
+
+export function offerSaleOptions(offer: Offer): OfferSaleOption[] {
+  const vatRate = settingsOf(offer).vatRate;
+  return variants(offer).map((v) => ({
+    key: v.key,
+    label: v.label,
+    total: computeSale(saleItems(offer, v.prices), vatRate, v.financingFee).total,
+  }));
+}
+
+/** Tekliften, kaydedilmeden önce kontrol edilecek satış taslağı. */
+export function offerToSaleDraft(offer: Offer, optionKey: string, saleDate: string): SaleDraft {
+  const all = variants(offer);
+  const v = all.find((x) => x.key === optionKey) ?? all[0];
+  return {
+    saleDate,
+    kind: "sale",
+    // Henüz teslim edilmedi: bakiyeye yansımaz
+    status: "order",
+    items: saleItems(offer, v.prices),
+    vatRate: settingsOf(offer).vatRate,
+    notes: [`${formatOfferNo(offer.id, offer.offerDate)} numaralı tekliften oluşturuldu.`, v.note].filter(Boolean).join("\n"),
+    paymentMethod: v.paymentMethod,
+    installments: v.installments,
+    termDays: v.termDays,
+    financingFee: v.financingFee,
+    sourceOfferId: offer.id,
+  };
+}

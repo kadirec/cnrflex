@@ -97,7 +97,7 @@ const saleSchema = z.object({
         productId: z.number().int().positive().nullable().optional(),
         code: z.string().trim().max(80),
         name: z.string().trim().min(1, "Ürün adı / açıklama boş olamaz").max(300),
-        unit: z.enum(["MT", "ADET", "KG", "TOP"]),
+        unit: z.enum(["MT", "ADET", "KG", "TOP", "PAKET"]),
         quantity: money(0),
         unitPrice: money(0),
       }),

@@ -12,7 +12,7 @@ import { round2 } from "@/lib/offer-calc";
 
 export { formatMoney, formatNumber, formatOfferDate as formatDateTr, todayIso } from "@/lib/offer-calc";
 
-export const SALE_UNITS: SaleUnit[] = ["MT", "ADET", "KG", "TOP"];
+export const SALE_UNITS: SaleUnit[] = ["MT", "ADET", "KG", "TOP", "PAKET"];
 
 export const SALE_STATUSES: SaleStatus[] = ["order", "delivered", "cancelled"];
 export const SALE_STATUS_LABELS: Record<SaleStatus, string> = {

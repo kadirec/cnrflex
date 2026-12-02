@@ -297,7 +297,7 @@ export type NewCustomer = typeof customers.$inferInsert;
 export type SaleKind = "sale" | "return";
 /** order: sipariş alındı, henüz gönderilmedi (bakiyeye yansımaz) · delivered: teslim edildi · cancelled: iptal */
 export type SaleStatus = "order" | "delivered" | "cancelled";
-export type SaleUnit = "MT" | "ADET" | "KG" | "TOP";
+export type SaleUnit = "MT" | "ADET" | "KG" | "TOP" | "PAKET";
 
 export type SaleItem = {
   productId?: number | null;
