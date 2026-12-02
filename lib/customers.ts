@@ -26,13 +26,17 @@ export type CustomerSummary = {
 
 export type CustomerListRow = Customer & CustomerSummary;
 
-const salesAgg = sql<number>`coalesce((select sum(s.total) from customer_sales s where s.customer_id = ${customers.id} and s.status = 'delivered' and s.kind = 'sale'), 0)::float8`;
-const returnsAgg = sql<number>`coalesce((select sum(s.total) from customer_sales s where s.customer_id = ${customers.id} and s.status = 'delivered' and s.kind = 'return'), 0)::float8`;
-const pendingAgg = sql<number>`coalesce((select sum(s.total) from customer_sales s where s.customer_id = ${customers.id} and s.status = 'order'), 0)::float8`;
-const paymentsAgg = sql<number>`coalesce((select sum(p.amount) from customer_payments p where p.customer_id = ${customers.id}), 0)::float8`;
+// Drizzle, tek tablolu sorguda ${customers.id} ifadesini tablo adı olmadan ("id") yazar; alt sorguda bu
+// s.id / p.id'ye bağlanıp toplamları karıştırır. Bu yüzden tablo adıyla birlikte veriyoruz.
+const customerId = sql.raw(`"customers"."id"`);
+
+const salesAgg = sql<number>`coalesce((select sum(s.total) from customer_sales s where s.customer_id = ${customerId} and s.status = 'delivered' and s.kind = 'sale'), 0)::float8`;
+const returnsAgg = sql<number>`coalesce((select sum(s.total) from customer_sales s where s.customer_id = ${customerId} and s.status = 'delivered' and s.kind = 'return'), 0)::float8`;
+const pendingAgg = sql<number>`coalesce((select sum(s.total) from customer_sales s where s.customer_id = ${customerId} and s.status = 'order'), 0)::float8`;
+const paymentsAgg = sql<number>`coalesce((select sum(p.amount) from customer_payments p where p.customer_id = ${customerId}), 0)::float8`;
 const lastActivityAgg = sql<string | null>`greatest(
-  (select max(s.sale_date) from customer_sales s where s.customer_id = ${customers.id}),
-  (select max(p.payment_date) from customer_payments p where p.customer_id = ${customers.id})
+  (select max(s.sale_date) from customer_sales s where s.customer_id = ${customerId}),
+  (select max(p.payment_date) from customer_payments p where p.customer_id = ${customerId})
 )::text`;
 
 function withBalance<T extends { salesTotal: number; returnsTotal: number; paymentsTotal: number }>(r: T) {
