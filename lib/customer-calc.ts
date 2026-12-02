@@ -1,4 +1,5 @@
 import type {
+  OfferSettings,
   CustomerPayment,
   CustomerSale,
   PaymentMethod,
@@ -53,11 +54,34 @@ export function computeSale(items: SaleItem[], vatRate: number, financingFee = 0
   return { subtotal, vatTotal, total: round2(base + vatTotal) };
 }
 
-export const INSTALLMENT_OPTIONS = [1, 2, 3, 4, 6, 9, 12];
 export const TERM_DAY_OPTIONS = [30, 60, 90, 120];
 
 export const hasInstallments = (m: PaymentMethod | null) => m === "card";
 export const hasTerm = (m: PaymentMethod | null) => m !== "card" && m !== "cash";
+
+/** Teklif Ayarları'ndaki oranlar */
+export type FinancingRates = Pick<OfferSettings, "installments" | "monthlyRate">;
+
+/**
+ * Ödeme tipine göre vade farkı yüzdesi; ayarlardan hesaplanamıyorsa null (tutar elle girilir).
+ * Kredi kartı: taksit sayısının oranı. Çek / senet: aylık oran × (gün / 30) — tekliftekiyle aynı.
+ */
+export function financingRate(
+  s: { paymentMethod: PaymentMethod | null; installments: number | null; termDays: number | null },
+  rates: FinancingRates,
+): number | null {
+  if (s.paymentMethod === "card") {
+    const count = s.installments ?? 1;
+    if (count <= 1) return 0;
+    return rates.installments.find((i) => i.count === count)?.rate ?? null;
+  }
+  if ((s.paymentMethod === "check" || s.paymentMethod === "note") && s.termDays) {
+    return round2(rates.monthlyRate * (s.termDays / 30));
+  }
+  return null;
+}
+
+export const financingFeeFor = (subtotal: number, rate: number) => round2(subtotal * (rate / 100));
 
 export const installmentLabel = (n: number) => (n <= 1 ? "Tek çekim" : `${n} Taksit`);
 

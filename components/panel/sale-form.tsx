@@ -18,10 +18,13 @@ import {
   computeSale,
   dueDateAfter,
   formatDateTr,
+  financingFeeFor,
+  financingRate,
+  type FinancingRates,
   formatMoney,
+  formatNumber,
   hasInstallments,
   hasTerm,
-  INSTALLMENT_OPTIONS,
   installmentLabel,
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
@@ -52,8 +55,10 @@ export function SaleForm({
   saleId,
   initial,
   products,
+  rates,
   side = "customer",
 }: {
+  rates: FinancingRates;
   side?: CustomerKind;
   customerId: number;
   saleId?: number;
@@ -68,14 +73,31 @@ export function SaleForm({
   const updateItem = (i: number, patch: Partial<SaleItem>) =>
     set("items", d.items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
 
-  const totals = useMemo(
-    () => computeSale(d.items, d.vatRate, d.financingFee),
-    [d.items, d.vatRate, d.financingFee],
-  );
+  const itemsTotal = useMemo(() => computeSale(d.items, 0).subtotal, [d.items]);
+  const rate = financingRate(d, rates);
+  // Kayıtlı bir belgede tutar güncel oranla uyuşmuyorsa elle girilmiş sayılır; açınca değişmez.
+  const [manualFee, setManualFee] = useState(() => {
+    if (!saleId) return false;
+    const saved = financingRate(initial, rates);
+    return saved == null || financingFeeFor(computeSale(initial.items, 0).subtotal, saved) !== initial.financingFee;
+  });
+  const autoFee = !manualFee && rate != null;
+  const fee = autoFee ? financingFeeFor(itemsTotal, rate) : d.financingFee;
+  const totals = computeSale(d.items, d.vatRate, fee);
+
+  /** Ödeme tipi / taksit / vade değişince vade farkı yeniden orandan hesaplanır. */
+  const changeTerms = (patch: Partial<Pick<SaleDraft, "paymentMethod" | "installments" | "termDays">>) => {
+    setD((x) => ({ ...x, ...patch, financingFee: autoFee ? 0 : x.financingFee }));
+    setManualFee(false);
+  };
+
+  const installmentCounts = [
+    ...new Set([1, ...rates.installments.map((i) => i.count), ...(d.installments ? [d.installments] : [])]),
+  ].sort((a, b) => a - b);
 
   const onSave = () =>
     startTransition(async () => {
-      const res = await saveSale(customerId, d, saleId);
+      const res = await saveSale(customerId, { ...d, financingFee: fee }, saleId);
       if (!res.ok) return void toast.error(res.error);
       toast.success(saleId ? "Kayıt güncellendi" : "Kayıt eklendi");
       router.push(`/panel/customers/${customerId}`);
@@ -230,12 +252,11 @@ export function SaleForm({
                 value={d.paymentMethod ?? ""}
                 onChange={(e) => {
                   const method = (e.target.value || null) as PaymentMethod | null;
-                  setD((x) => ({
-                    ...x,
+                  changeTerms({
                     paymentMethod: method,
-                    installments: hasInstallments(method) ? (x.installments ?? 1) : null,
-                    termDays: hasTerm(method) ? x.termDays : null,
-                  }));
+                    installments: hasInstallments(method) ? (d.installments ?? 1) : null,
+                    termDays: hasTerm(method) ? d.termDays : null,
+                  });
                 }}
                 className={selectCls}
               >
@@ -252,14 +273,18 @@ export function SaleForm({
               <Field label="Taksit">
                 <select
                   value={d.installments ?? 1}
-                  onChange={(e) => set("installments", Number(e.target.value))}
+                  onChange={(e) => changeTerms({ installments: Number(e.target.value) })}
                   className={selectCls}
                 >
-                  {INSTALLMENT_OPTIONS.map((n) => (
-                    <option key={n} value={n}>
-                      {installmentLabel(n)}
-                    </option>
-                  ))}
+                  {installmentCounts.map((n) => {
+                    const r = financingRate({ paymentMethod: "card", installments: n, termDays: null }, rates);
+                    return (
+                      <option key={n} value={n}>
+                        {installmentLabel(n)}
+                        {n > 1 && (r == null ? " — oran tanımlı değil" : ` — %${formatNumber(r)}`)}
+                      </option>
+                    );
+                  })}
                 </select>
               </Field>
             )}
@@ -269,14 +294,14 @@ export function SaleForm({
                 <DecimalInput
                   value={d.termDays}
                   placeholder="Peşin"
-                  onChange={(v) => set("termDays", v ? Math.round(v) : null)}
+                  onChange={(v) => changeTerms({ termDays: v ? Math.round(v) : null })}
                 />
                 <div className="flex flex-wrap items-center gap-1.5">
                   {TERM_DAY_OPTIONS.map((days) => (
                     <button
                       key={days}
                       type="button"
-                      onClick={() => set("termDays", d.termDays === days ? null : days)}
+                      onClick={() => changeTerms({ termDays: d.termDays === days ? null : days })}
                       className={cn(
                         "rounded-full border px-2.5 py-0.5 text-xs font-medium transition",
                         d.termDays === days
@@ -296,13 +321,31 @@ export function SaleForm({
 
             <Field label={d.vatRate > 0 ? "Vade Farkı Tutarı ₺ (KDV hariç)" : "Vade Farkı Tutarı ₺"}>
               <DecimalInput
-                value={d.financingFee || null}
+                value={fee || null}
                 placeholder="0,00"
-                onChange={(v) => set("financingFee", v ?? 0)}
+                onChange={(v) => {
+                  set("financingFee", v ?? 0);
+                  setManualFee(true);
+                }}
               />
               <p className="text-xs text-slate-500">
+                {autoFee
+                  ? `Otomatik: ${formatMoney(itemsTotal)} × %${formatNumber(rate)}. Üzerine yazarak değiştirebilirsiniz.`
+                  : rate != null
+                    ? "Elle girildi."
+                    : "Elle girilir."}{" "}
                 Genel toplama eklenir{d.vatRate > 0 ? ", KDV'si ayrıca hesaplanır" : ""}.
               </p>
+              <div className="flex flex-wrap gap-x-3 text-xs font-medium">
+                {!autoFee && rate != null && (
+                  <button type="button" onClick={() => setManualFee(false)} className="text-brand-900 underline">
+                    Orandan hesapla (%{formatNumber(rate)})
+                  </button>
+                )}
+                <a href="/panel/quotes/offers/settings" target="_blank" className="text-slate-500 hover:text-brand-900">
+                  Oran ayarları
+                </a>
+              </div>
             </Field>
           </div>
           <p className="text-xs text-slate-500">
@@ -312,7 +355,7 @@ export function SaleForm({
 
           <div className="ml-auto max-w-xs space-y-1 border-t border-slate-100 pt-3 text-sm">
             <Row label="Ara Toplam" value={formatMoney(totals.subtotal)} />
-            {d.financingFee > 0 && <Row label="Vade Farkı" value={formatMoney(d.financingFee)} />}
+            {fee > 0 && <Row label="Vade Farkı" value={formatMoney(fee)} />}
             {d.vatRate > 0 && <Row label={`KDV (%${d.vatRate})`} value={formatMoney(totals.vatTotal)} />}
             <Row label={d.kind === "return" ? "İade Toplamı" : "Genel Toplam"} value={formatMoney(totals.total)} strong />
           </div>

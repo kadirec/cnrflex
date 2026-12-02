@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { SaleForm } from "@/components/panel/sale-form";
 import { CustomerDeleteButton } from "@/components/panel/customer-delete-button";
 import { getCustomer, getSale } from "@/lib/customers";
-import { listOfferProducts } from "@/lib/offers";
+import { getOfferDefaults, listOfferProducts } from "@/lib/offers";
 import { formatDateTr, formatSaleNo, sideLabels } from "@/lib/customer-calc";
 
 export const metadata = { title: "Satış — Panel" };
@@ -13,7 +13,12 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
   const id = Number(idRaw);
   const saleId = Number(saleRaw);
   if (!Number.isInteger(id) || !Number.isInteger(saleId)) notFound();
-  const [customer, sale, products] = await Promise.all([getCustomer(id), getSale(saleId), listOfferProducts()]);
+  const [customer, sale, products, defaults] = await Promise.all([
+    getCustomer(id),
+    getSale(saleId),
+    listOfferProducts(),
+    getOfferDefaults(),
+  ]);
   if (!customer || !sale || sale.customerId !== id) notFound();
 
   const no = formatSaleNo(sale.id, sale.saleDate);
@@ -31,6 +36,7 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
         saleId={sale.id}
         side={customer.kind}
         products={products}
+        rates={defaults.settings}
         initial={{
           saleDate: sale.saleDate,
           kind: sale.kind,

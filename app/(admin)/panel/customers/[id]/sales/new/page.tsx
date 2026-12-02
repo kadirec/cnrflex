@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/panel/page-header";
 import { SaleForm } from "@/components/panel/sale-form";
 import { getCustomer } from "@/lib/customers";
-import { listOfferProducts } from "@/lib/offers";
+import { getOfferDefaults, listOfferProducts } from "@/lib/offers";
 import { sideLabels, todayIso } from "@/lib/customer-calc";
 
 export const metadata = { title: "Yeni Satış — Panel" };
@@ -11,7 +11,11 @@ export default async function NewSalePage({ params }: { params: Promise<{ id: st
   const { id: idRaw } = await params;
   const id = Number(idRaw);
   if (!Number.isInteger(id)) notFound();
-  const [customer, products] = await Promise.all([getCustomer(id), listOfferProducts()]);
+  const [customer, products, defaults] = await Promise.all([
+    getCustomer(id),
+    listOfferProducts(),
+    getOfferDefaults(),
+  ]);
   if (!customer) notFound();
 
   return (
@@ -25,6 +29,7 @@ export default async function NewSalePage({ params }: { params: Promise<{ id: st
         customerId={id}
         side={customer.kind}
         products={products}
+        rates={defaults.settings}
         initial={{
           saleDate: todayIso(),
           kind: "sale",
