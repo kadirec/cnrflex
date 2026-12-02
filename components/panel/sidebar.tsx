@@ -21,7 +21,7 @@ export function PanelSidebar({ unreadQuotes = 0 }: { unreadQuotes?: number }) {
   const badges: Record<string, number> = { unreadQuotes };
 
   return (
-    <aside className="hidden lg:flex w-64 shrink-0 bg-brand-950 text-slate-100 flex-col">
+    <aside className="print:hidden hidden lg:flex w-64 shrink-0 bg-brand-950 text-slate-100 flex-col">
       <div className="h-16 px-6 flex items-center gap-3 border-b border-white/10">
         <Image
           src="/logo-white.png"

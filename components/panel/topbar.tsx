@@ -5,7 +5,7 @@ import { logoutAction } from "@/lib/actions-auth";
 
 export function PanelTopbar() {
   return (
-    <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 lg:px-8">
+    <header className="print:hidden h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 lg:px-8">
       <div className="flex items-center gap-3">
         <div className="text-sm text-slate-500">
           <span className="hidden sm:inline">Yönetim Paneli</span>

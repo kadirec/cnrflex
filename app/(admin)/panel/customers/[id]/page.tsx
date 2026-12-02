@@ -23,9 +23,16 @@ import {
   type LedgerRow,
 } from "@/lib/customer-calc";
 import type { CustomerKind, CustomerPayment, CustomerSale } from "@/lib/db/schema";
+import { StatementPrintHeader } from "@/components/panel/statement-print-header";
+import { getSiteSettings } from "@/lib/settings";
 import { PrintButton } from "./print-button";
 
-export const metadata = { title: "Cari — Panel" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
+  const customer = Number.isInteger(id) ? await getCustomer(id) : undefined;
+  // Tarayıcı bu başlığı yazdırma üst bilgisinde ve PDF dosya adında kullanır
+  return { title: customer ? `${customer.name} — CNR Seal` : "Cari — Panel" };
+}
 
 type Tab = "orders" | "payments" | "ledger";
 
@@ -42,7 +49,11 @@ export default async function CustomerDetailPage({
   const id = Number(idRaw);
   if (!Number.isInteger(id)) notFound();
 
-  const [customer, account] = await Promise.all([getCustomer(id), getCustomerAccount(id)]);
+  const [customer, account, company] = await Promise.all([
+    getCustomer(id),
+    getCustomerAccount(id),
+    getSiteSettings(),
+  ]);
   if (!customer) notFound();
 
   const { summary, sales } = account;
@@ -52,7 +63,9 @@ export default async function CustomerDetailPage({
   const tabHref = (t: Tab) => (t === "orders" ? `/panel/customers/${id}` : `/panel/customers/${id}?tab=${t}`);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="max-w-7xl mx-auto space-y-6 print:space-y-3">
+      {tab === "ledger" && <StatementPrintHeader customer={customer} summary={summary} company={company} />}
+      <div className={cn(tab === "ledger" && "print:hidden")}>
       <PageHeader
         title={customer.name}
         description={[`${L.side} carisi`, customer.code, customer.city].filter(Boolean).join(" · ")}
@@ -70,8 +83,9 @@ export default async function CustomerDetailPage({
           </>
         }
       />
+      </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className={cn("grid grid-cols-2 lg:grid-cols-5 gap-3", tab === "ledger" && "print:hidden")}>
         <Stat label={L.totalDocs} value={summary.salesTotal} />
         <Stat label="İade" value={summary.returnsTotal} />
         <Stat label={L.paid} value={summary.paymentsTotal} tone="green" />
@@ -84,7 +98,7 @@ export default async function CustomerDetailPage({
         />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-6 print:block">
         <Card className="xl:col-span-1 h-fit print:hidden">
           <CardHeader>
             <CardTitle>Cari Bilgileri</CardTitle>
@@ -377,17 +391,17 @@ function LedgerCard({ rows, side, balance }: { rows: LedgerRow[]; side: Customer
   const L = sideLabels(side);
   const counted = rows.filter((r) => r.counts);
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+    <Card className="print:overflow-visible print:rounded-none print:py-0 print:ring-0">
+      <CardHeader className="flex flex-row items-center justify-between print:hidden">
         <CardTitle>Hesap Ekstresi</CardTitle>
         <PrintButton />
       </CardHeader>
-      <CardContent>
+      <CardContent className="print:px-0">
         {rows.length === 0 ? (
           <EmptyBox>Henüz hareket yok.</EmptyBox>
         ) : (
-          <div className="overflow-x-auto -mx-2">
-            <table className="w-full text-sm min-w-[760px]">
+          <div className="overflow-x-auto -mx-2 print:mx-0 print:overflow-visible">
+            <table className="w-full text-sm min-w-[760px] print:min-w-0 print:text-[11px]">
               <thead>
                 <tr className="text-[11px] uppercase tracking-wider text-slate-500 text-left border-b border-slate-200">
                   <th className="px-2 py-2 w-24">Tarih</th>
@@ -400,7 +414,7 @@ function LedgerCard({ rows, side, balance }: { rows: LedgerRow[]; side: Customer
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.key} className={cn("border-b border-slate-100", ROW_TONE[r.type])}>
+                  <tr key={r.key} className={cn("border-b border-slate-100 print:break-inside-avoid", ROW_TONE[r.type])}>
                     <td className="px-2 py-2 text-xs text-slate-600 whitespace-nowrap">{formatDateTr(r.date)}</td>
                     <td className={cn("px-2 py-2 text-xs font-mono", r.type === "payment" ? "text-emerald-800 font-semibold" : "text-slate-700")}>
                       {r.title}
@@ -419,7 +433,8 @@ function LedgerCard({ rows, side, balance }: { rows: LedgerRow[]; side: Customer
                   </tr>
                 ))}
               </tbody>
-              <tfoot>
+              {/* print: toplam satırı her sayfada tekrarlanmasın */}
+              <tfoot className="print:table-row-group">
                 <tr className="border-t-2 border-slate-300 font-semibold">
                   <td className="px-2 py-2" colSpan={3}>
                     Toplam
