@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { getCustomer, getCustomerAccount } from "@/lib/customers";
 import {
   buildLedger,
+  ledgerBreakdown,
+  type LedgerBreakdown,
   formatDateTr,
   formatNumber,
   PAYMENT_METHOD_LABELS,
@@ -149,7 +151,14 @@ export default async function CustomerDetailPage({
 
           {tab === "orders" && <OrdersCard sales={[...sales].reverse()} customerId={id} side={customer.kind} />}
           {tab === "payments" && <PaymentsCard payments={[...payments].reverse()} side={customer.kind} customerId={id} />}
-          {tab === "ledger" && <LedgerCard rows={buildLedger(sales, payments)} side={customer.kind} balance={summary.balance} />}
+          {tab === "ledger" && (
+            <LedgerCard
+              rows={buildLedger(sales, payments)}
+              breakdown={ledgerBreakdown(sales, payments)}
+              side={customer.kind}
+              balance={summary.balance}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -387,7 +396,17 @@ const ROW_TONE: Record<LedgerRow["type"], string> = {
   payment: "bg-emerald-50/40",
 };
 
-function LedgerCard({ rows, side, balance }: { rows: LedgerRow[]; side: CustomerKind; balance: number }) {
+function LedgerCard({
+  rows,
+  breakdown,
+  side,
+  balance,
+}: {
+  rows: LedgerRow[];
+  breakdown: LedgerBreakdown;
+  side: CustomerKind;
+  balance: number;
+}) {
   const L = sideLabels(side);
   const counted = rows.filter((r) => r.counts);
   return (
@@ -449,8 +468,58 @@ function LedgerCard({ rows, side, balance }: { rows: LedgerRow[]; side: Customer
             </table>
           </div>
         )}
+        {rows.length > 0 && <LedgerSummary data={breakdown} side={side} balance={balance} />}
       </CardContent>
     </Card>
+  );
+}
+
+function LedgerSummary({ data, side, balance }: { data: LedgerBreakdown; side: CustomerKind; balance: number }) {
+  const L = sideLabels(side);
+  const balanceLabel = balance > 0.009 ? `Bakiye (${L.balancePos})` : balance < -0.009 ? `Bakiye (${L.balanceNeg})` : "Bakiye";
+  return (
+    <div className="mt-6 flex flex-col gap-6 border-t border-slate-200 pt-4 lg:flex-row lg:items-start lg:justify-between print:mt-3 print:flex-col print:gap-3 print:text-[11px]">
+      <div className="min-w-0 flex-1">
+        {data.terms.length > 0 && (
+          <>
+            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Ödeme ve Vade Detayı</div>
+            <ul className="divide-y divide-slate-100 text-xs">
+              {data.terms.map((t) => (
+                <li key={t.saleId} className="flex items-start justify-between gap-4 py-1.5 print:break-inside-avoid">
+                  <div className="min-w-0">
+                    <span className="font-mono text-slate-700">{t.title}</span>
+                    <div className="text-slate-600">
+                      {[t.text, t.financingFee > 0 ? `Vade farkı ${formatMoney(t.financingFee)}` : null].filter(Boolean).join(" · ")}
+                    </div>
+                  </div>
+                  <div className="shrink-0 font-medium tabular-nums">{formatMoney(t.total)}</div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      <dl className="w-full max-w-sm space-y-1 self-end text-sm print:break-inside-avoid print:text-[11px] lg:self-start print:self-end">
+        <SummaryLine label="Ürün Ara Toplamı" value={data.subtotal} />
+        {data.financingFee > 0 && <SummaryLine label="Vade Farkı" value={data.financingFee} />}
+        {data.vat.map((v) => (
+          <SummaryLine key={v.rate} label={`KDV (%${formatNumber(v.rate)})`} value={v.amount} />
+        ))}
+        <SummaryLine label={L.totalDocs} value={data.salesTotal} divider />
+        {data.returnsTotal > 0 && <SummaryLine label="İade" value={-data.returnsTotal} />}
+        <SummaryLine label={L.paid} value={-data.paymentsTotal} />
+        <SummaryLine label={balanceLabel} value={Math.abs(balance)} divider strong />
+      </dl>
+    </div>
+  );
+}
+
+function SummaryLine({ label, value, divider, strong }: { label: string; value: number; divider?: boolean; strong?: boolean }) {
+  return (
+    <div className={cn("flex justify-between gap-4", divider && "border-t border-slate-200 pt-1 font-semibold", strong && "text-base print:text-xs")}>
+      <dt className="text-slate-600">{label}</dt>
+      <dd className="tabular-nums">{formatMoney(value)}</dd>
+    </div>
   );
 }
 

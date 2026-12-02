@@ -8,7 +8,7 @@ import type {
   SaleStatus,
   SaleUnit,
 } from "@/lib/db/schema";
-import { formatMoney, round2 } from "@/lib/offer-calc";
+import { round2 } from "@/lib/offer-calc";
 
 export { formatMoney, formatNumber, formatOfferDate as formatDateTr, todayIso } from "@/lib/offer-calc";
 
@@ -135,6 +135,52 @@ export function summarizeItems(items: SaleItem[], max = 2): string {
   return head.join(", ") + (rest > 0 ? ` +${rest} kalem` : "");
 }
 
+export function paymentSummary(method: PaymentMethod | null): string | null {
+  if (!method) return null;
+  return method === "other" ? "Diğer yöntemle ödeme" : `${PAYMENT_METHOD_LABELS[method]} ile ödeme`;
+}
+
+export type LedgerBreakdown = {
+  /** Satışların ürün toplamı (KDV ve vade farkı hariç) */
+  subtotal: number;
+  financingFee: number;
+  vat: { rate: number; amount: number }[];
+  salesTotal: number;
+  returnsTotal: number;
+  paymentsTotal: number;
+  /** Ödeme koşulu girilmiş belgeler */
+  terms: { saleId: number; title: string; text: string; financingFee: number; total: number }[];
+};
+
+/** Ekstrenin toplam detayı; bakiyeye dahil olan (teslim edilen) belgeler üzerinden. */
+export function ledgerBreakdown(sales: CustomerSale[], payments: CustomerPayment[]): LedgerBreakdown {
+  const delivered = sales.filter((s) => s.status === "delivered");
+  const sold = delivered.filter((s) => s.kind === "sale");
+  const sum = (xs: number[]) => round2(xs.reduce((a, b) => a + b, 0));
+  const vat = new Map<number, number>();
+  for (const s of sold) {
+    if (s.vatTotal > 0) vat.set(s.vatRate, round2((vat.get(s.vatRate) ?? 0) + s.vatTotal));
+  }
+  return {
+    subtotal: sum(sold.map((s) => s.subtotal)),
+    financingFee: sum(sold.map((s) => s.financingFee)),
+    vat: [...vat].sort(([a], [b]) => a - b).map(([rate, amount]) => ({ rate, amount })),
+    salesTotal: sum(sold.map((s) => s.total)),
+    returnsTotal: sum(delivered.filter((s) => s.kind === "return").map((s) => s.total)),
+    paymentsTotal: sum(payments.map((p) => p.amount)),
+    terms: [...sold]
+      .sort((a, b) => a.saleDate.localeCompare(b.saleDate) || a.id - b.id)
+      .filter((s) => describeSaleTerms(s) || s.financingFee > 0)
+      .map((s) => ({
+        saleId: s.id,
+        title: formatSaleNo(s.id, s.saleDate),
+        text: describeSaleTerms(s),
+        financingFee: s.financingFee,
+        total: s.total,
+      })),
+  };
+}
+
 /** Cari ekstresi: belge bazında (satış/sipariş/iade ve ödemeler), tarih sırasıyla yürüyen bakiye. */
 export function buildLedger(sales: CustomerSale[], payments: CustomerPayment[]): LedgerRow[] {
   type Ev = { created: number; row: Omit<LedgerRow, "balance"> };
@@ -151,14 +197,8 @@ export function buildLedger(sales: CustomerSale[], payments: CustomerPayment[]):
         date: s.saleDate,
         type,
         title: formatSaleNo(s.id, s.saleDate),
-        description: [
-          summarizeItems(s.items),
-          describeSaleTerms(s),
-          s.financingFee > 0 ? `Vade farkı ${formatMoney(s.financingFee)}` : null,
-          s.vatTotal > 0 ? `KDV %${s.vatRate} dahil` : null,
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        // Vade, vade farkı ve KDV ekstrenin altındaki toplam detayında gösterilir
+        description: [summarizeItems(s.items), paymentSummary(s.paymentMethod)].filter(Boolean).join(" · "),
         debit: isReturn ? 0 : s.total,
         credit: isReturn ? s.total : 0,
         counts: s.status === "delivered",
