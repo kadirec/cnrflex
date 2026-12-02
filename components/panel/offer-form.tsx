@@ -5,7 +5,7 @@ import { OfferSettingsFields, DecimalInput, Field } from "@/components/panel/off
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Search, Trash2, Save, FileDown, PackagePlus, Settings2, Eye } from "lucide-react";
+import { Search, Trash2, Save, FileDown, PackagePlus, Settings2, Eye, ImagePlus, Loader2, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { ROLL_UNIT_LABELS, type RollUnit } from "@/lib/units";
 import { saveOffer } from "@/lib/actions-offers";
+import { uploadImage } from "@/lib/actions-upload";
 import type { OfferDraft, OfferProductOption } from "@/lib/offers";
 import type { OfferItem } from "@/lib/db/schema";
 import {
@@ -35,6 +36,13 @@ export function OfferForm({ offerId, initial, products }: Props) {
   const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState<OfferDraft>(initial);
   const [dirty, setDirty] = useState(false);
+  // Satır anahtarları: görsel yüklenirken satır silinse/eklense de doğru satır güncellensin
+  const [rowKeys, setRowKeys] = useState<string[]>(() => initial.items.map((_, i) => `row-${i}`));
+  const [uploading, setUploading] = useState<string[]>([]);
+  const rowKeysRef = useRef(rowKeys);
+  useEffect(() => {
+    rowKeysRef.current = rowKeys;
+  }, [rowKeys]);
 
   const s = draft.settings;
   const calc = useMemo(() => computeOffer(draft.items, s), [draft.items, s]);
@@ -49,9 +57,42 @@ export function OfferForm({ offerId, initial, products }: Props) {
       draft.items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)),
     );
 
+  const addRow = (item: OfferItem) => {
+    setRowKeys((keys) => [...keys, crypto.randomUUID()]);
+    set("items", [...draft.items, item]);
+  };
+
+  const removeRow = (i: number) => {
+    setRowKeys((keys) => keys.filter((_, idx) => idx !== i));
+    set("items", draft.items.filter((_, idx) => idx !== i));
+  };
+
+  const uploadRowImage = async (key: string, file: File) => {
+    setUploading((u) => [...u, key]);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await uploadImage(fd);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      const i = rowKeysRef.current.indexOf(key);
+      if (i < 0) return;
+      setDraft((d) => ({
+        ...d,
+        items: d.items.map((it, idx) => (idx === i ? { ...it, image: res.url } : it)),
+      }));
+      setDirty(true);
+    } catch {
+      toast.error("Görsel yüklenemedi");
+    } finally {
+      setUploading((u) => u.filter((k) => k !== key));
+    }
+  };
+
   const addProduct = (p: OfferProductOption) =>
-    set("items", [
-      ...draft.items,
+    addRow(
       {
         productId: p.id,
         code: p.code,
@@ -62,10 +103,9 @@ export function OfferForm({ offerId, initial, products }: Props) {
         packageUnit: p.rollUnit,
         unitPrice: 0,
       },
-    ]);
+    );
 
-  const addCustomRow = () =>
-    set("items", [...draft.items, { code: "", name: "", quantity: 0, unitPrice: 0, packageSize: null }]);
+  const addCustomRow = () => addRow({ code: "", name: "", quantity: 0, unitPrice: 0, packageSize: null });
 
   const onSave = () => {
     startTransition(async () => {
@@ -166,11 +206,14 @@ export function OfferForm({ offerId, initial, products }: Props) {
                 </thead>
                 <tbody>
                   {draft.items.map((it, i) => (
-                    <tr key={i} className="border-t border-slate-100 align-top">
+                    <tr key={rowKeys[i]} className="border-t border-slate-100 align-top">
                       <td className="px-2 py-2">
-                        <div className="relative w-10 h-10 rounded bg-slate-100 overflow-hidden">
-                          {it.image && <Image src={it.image} alt="" fill sizes="40px" className="object-cover" />}
-                        </div>
+                        <RowImage
+                          image={it.image ?? null}
+                          busy={uploading.includes(rowKeys[i])}
+                          onFile={(file) => uploadRowImage(rowKeys[i], file)}
+                          onRemove={() => updateItem(i, { image: null })}
+                        />
                       </td>
                       <td className="px-2 py-2">
                         <Input value={it.code} onChange={(e) => updateItem(i, { code: e.target.value })} />
@@ -234,7 +277,7 @@ export function OfferForm({ offerId, initial, products }: Props) {
                       <td className="py-2">
                         <button
                           type="button"
-                          onClick={() => set("items", draft.items.filter((_, idx) => idx !== i))}
+                          onClick={() => removeRow(i)}
                           className="mt-1 inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50"
                           aria-label="Satırı sil"
                         >
@@ -335,10 +378,71 @@ export function OfferForm({ offerId, initial, products }: Props) {
             <FileDown /> PDF İndir
           </a>
         )}
-        <Button type="button" size="lg" onClick={onSave} disabled={pending}>
+        <Button type="button" size="lg" onClick={onSave} disabled={pending || uploading.length > 0}>
           <Save /> {pending ? "Kaydediliyor…" : offerId ? "Kaydet" : "Teklifi Kaydet"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+function RowImage({
+  image,
+  busy,
+  onFile,
+  onRemove,
+}: {
+  image: string | null;
+  busy: boolean;
+  onFile: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const label = image ? "Görseli değiştir" : "Görsel ekle";
+
+  return (
+    <div className="relative w-10 h-10">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) onFile(file);
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        disabled={busy}
+        title={label}
+        aria-label={label}
+        className={cn(
+          "relative grid w-10 h-10 place-items-center overflow-hidden rounded bg-slate-100 text-slate-400 hover:text-brand-600 hover:ring-2 hover:ring-brand-300",
+          !image && "border border-dashed border-slate-300",
+        )}
+      >
+        {busy ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : image ? (
+          <Image src={image} alt="" fill sizes="40px" className="object-cover" />
+        ) : (
+          <ImagePlus className="w-4 h-4" />
+        )}
+      </button>
+      {image && !busy && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Görseli kaldır"
+          title="Görseli kaldır"
+          className="absolute -top-1.5 -right-1.5 grid w-4 h-4 place-items-center rounded-full bg-white text-slate-500 shadow ring-1 ring-slate-200 hover:text-red-600"
+        >
+          <X className="w-3 h-3" />
+        </button>
+      )}
     </div>
   );
 }
