@@ -448,27 +448,27 @@ export function Header({ locale, dict, categoryLinks, searchProducts }: Props) {
             onMouseEnter={openMega}
             onMouseLeave={scheduleMegaClose}
           >
-            <div className="bg-white rounded-xl shadow-xl border border-brand-100 p-5">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain bg-white rounded-xl shadow-xl border border-brand-100 p-4">
+              <div className="grid grid-cols-4 gap-2">
                 {categoryLinks.map((c) => (
                   <Link
                     key={c.slug}
                     href={`${localePrefix(locale)}/urunler/${c.slug}`}
-                    className="group/tile flex items-center gap-4 rounded-lg border border-brand-100 p-2 hover:border-brand-200 hover:bg-brand-50/60 transition"
+                    className="group/tile flex items-center gap-3 rounded-lg border border-brand-100 p-2 hover:border-brand-200 hover:bg-brand-50/60 transition"
                   >
-                    <span className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-md bg-brand-100 ring-1 ring-brand-100">
+                    <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-brand-100 ring-1 ring-brand-100">
                       {c.image && (
                         <Image
                           src={c.image}
                           alt={c.label}
                           fill
-                          sizes="84px"
+                          sizes="56px"
                           className="object-cover"
                         />
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-brand-900 group-hover/tile:text-accent-600 transition">
+                      <span className="block text-sm font-semibold leading-snug text-brand-900 group-hover/tile:text-accent-600 transition">
                         {c.label}
                       </span>
                       <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-400 group-hover/tile:text-accent-600 transition">
