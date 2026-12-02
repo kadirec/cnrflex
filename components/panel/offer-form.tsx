@@ -11,7 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { ROLL_UNIT_LABELS, type RollUnit } from "@/lib/units";
+import { ROLL_UNITS, ROLL_UNIT_LABELS, type RollUnit } from "@/lib/units";
 import { saveOffer } from "@/lib/actions-offers";
 import { uploadImage } from "@/lib/actions-upload";
 import type { OfferDraft, OfferProductOption } from "@/lib/offers";
@@ -21,8 +21,10 @@ import {
   computeOffer,
   formatMoney,
   formatPercent,
+  formatQuantity,
   formatRate,
   lineTotal,
+  unitLabel,
 } from "@/lib/offer-calc";
 
 type Props = {
@@ -99,6 +101,7 @@ export function OfferForm({ offerId, initial, products }: Props) {
         name: p.name,
         image: p.image,
         quantity: 0,
+        unit: p.rollUnit,
         packageSize: p.rollLength,
         packageUnit: p.rollUnit,
         unitPrice: 0,
@@ -185,22 +188,25 @@ export function OfferForm({ offerId, initial, products }: Props) {
             </div>
           ) : (
             <div className="overflow-x-auto -mx-2">
-              <table className="w-full text-sm min-w-[980px]">
+              <table className="w-full text-sm min-w-[1100px]">
                 <thead>
-                  <tr className="text-[11px] uppercase tracking-wider text-slate-500 text-left">
-                    <th className="px-2 py-2 w-14"></th>
-                    <th className="px-2 py-2 w-40">Ürün Kodu</th>
+                  <tr className="text-[11px] uppercase tracking-wider text-slate-500 text-left align-bottom">
+                    <th className="px-2 py-2 w-14">Görsel</th>
+                    <th className="px-2 py-2 w-36">Ürün Kodu</th>
                     <th className="px-2 py-2">Ürün Adı / Açıklama</th>
-                    <th className="px-2 py-2 w-28">Sipariş (MT)</th>
-                    <th className="px-2 py-2 w-44">Paket</th>
-                    <th className="px-2 py-2 w-28">Birim Fiyat ₺</th>
+                    <ColumnHead className="w-40" title="Paket Bilgisi" hint="Sadece bilgi" />
+                    <ColumnHead className="w-44" title="Sipariş Miktarı" hint="Miktar ve birimi" />
+                    <ColumnHead className="w-32" title="Birim Fiyat ₺" hint="Peşin, KDV hariç" />
                     {s.showCard &&
                       s.installments.map((inst) => (
-                        <th key={inst.count} className="px-2 py-2 w-24">
-                          K.K. {inst.count} Tk.
-                        </th>
+                        <ColumnHead
+                          key={inst.count}
+                          className="w-24"
+                          title={`${inst.count} Taksit ₺`}
+                          hint="Kart birim fiyatı"
+                        />
                       ))}
-                    <th className="px-2 py-2 w-32 text-right">Tutar</th>
+                    <ColumnHead className="w-32 text-right" title="Tutar" hint="Peşin, KDV hariç" />
                     <th className="w-10"></th>
                   </tr>
                 </thead>
@@ -227,30 +233,32 @@ export function OfferForm({ offerId, initial, products }: Props) {
                         />
                       </td>
                       <td className="px-2 py-2">
-                        <DecimalInput value={it.quantity} onChange={(v) => updateItem(i, { quantity: v ?? 0 })} />
-                      </td>
-                      <td className="px-2 py-2">
                         <div className="flex gap-1">
                           <DecimalInput
                             value={it.packageSize ?? null}
+                            placeholder="Boş"
                             onChange={(v) => updateItem(i, { packageSize: v })}
                           />
-                          <select
-                            value={it.packageUnit ?? "MT"}
-                            onChange={(e) => updateItem(i, { packageUnit: e.target.value as RollUnit })}
-                            aria-label="Paket birimi"
-                            className="h-8 shrink-0 rounded-lg border border-input bg-transparent px-1.5 text-sm"
-                          >
-                            {Object.entries(ROLL_UNIT_LABELS.tr).map(([value, label]) => (
-                              <option key={value} value={value}>
-                                {label}
-                              </option>
-                            ))}
-                          </select>
+                          <UnitSelect
+                            label="Paket bilgisi birimi"
+                            value={it.packageUnit}
+                            onChange={(packageUnit) => updateItem(i, { packageUnit })}
+                          />
+                        </div>
+                      </td>
+                      <td className="px-2 py-2">
+                        <div className="flex gap-1">
+                          <DecimalInput value={it.quantity} onChange={(v) => updateItem(i, { quantity: v ?? 0 })} />
+                          <UnitSelect
+                            label="Sipariş birimi"
+                            value={it.unit}
+                            onChange={(unit) => updateItem(i, { unit })}
+                          />
                         </div>
                       </td>
                       <td className="px-2 py-2">
                         <DecimalInput value={it.unitPrice} onChange={(v) => updateItem(i, { unitPrice: v ?? 0 })} />
+                        <div className="mt-1 text-[11px] text-slate-500">1 {unitLabel(it)} fiyatı</div>
                       </td>
                       {s.showCard &&
                         s.installments.map((inst) => {
@@ -273,6 +281,9 @@ export function OfferForm({ offerId, initial, products }: Props) {
                         })}
                       <td className="px-2 py-2 text-right font-medium tabular-nums pt-4">
                         {formatMoney(lineTotal(it))}
+                        <div className="mt-1 text-[11px] font-normal text-slate-500">
+                          {formatQuantity(it)} × {formatMoney(it.unitPrice)}
+                        </div>
                       </td>
                       <td className="py-2">
                         <button
@@ -288,11 +299,14 @@ export function OfferForm({ offerId, initial, products }: Props) {
                   ))}
                 </tbody>
               </table>
-              {s.showCard && (
-                <p className="px-2 mt-2 text-xs text-slate-500">
-                  Kart fiyat alanları boş bırakılırsa birim fiyata taksit oranı eklenerek hesaplanır (gri değer).
+              <div className="px-2 mt-3 space-y-1 text-xs text-slate-500">
+                <p>
+                  <span className="font-semibold text-slate-700">Tutar = Sipariş Miktarı × Birim Fiyat.</span> Birim
+                  fiyatı, sipariş biriminin (MT, Adet veya Paket) 1 tanesi için girin.
                 </p>
-              )}
+                <p>Paket Bilgisi yalnızca teklifte ve PDF&apos;te gösterilir, hesaba katılmaz.</p>
+                {s.showCard && <p>Taksit fiyatları boş bırakılırsa birim fiyata taksit oranı eklenir (gri değer).</p>}
+              </div>
             </div>
           )}
         </CardContent>
@@ -321,8 +335,8 @@ export function OfferForm({ offerId, initial, products }: Props) {
         </CardHeader>
         <CardContent className="space-y-6">
           <SummaryTable
-            title="Kredi Kartı"
-            columns={["Birim Fiyat", ...(s.showCard ? calc.card.map((c) => `${c.count} Taksit K.K`) : [])]}
+            title="Peşin / Kredi Kartı"
+            columns={["Peşin", ...(s.showCard ? calc.card.map((c) => `${c.count} Taksit K.K`) : [])]}
             rows={[
               ["Toplam (KDV Hariç)", [calc.cash.subtotal, ...(s.showCard ? calc.card.map((c) => c.subtotal) : [])].map(formatMoney)],
               [`KDV (%${s.vatRate})`, [calc.cash.vat, ...(s.showCard ? calc.card.map((c) => c.vat) : [])].map(formatMoney)],
@@ -444,6 +458,40 @@ function RowImage({
         </button>
       )}
     </div>
+  );
+}
+
+function ColumnHead({ title, hint, className }: { title: string; hint: string; className?: string }) {
+  return (
+    <th className={cn("px-2 py-2", className)}>
+      {title}
+      <span className="block text-[10px] font-normal normal-case tracking-normal text-slate-400">{hint}</span>
+    </th>
+  );
+}
+
+function UnitSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: RollUnit | undefined;
+  onChange: (unit: RollUnit) => void;
+}) {
+  return (
+    <select
+      value={value ?? "MT"}
+      onChange={(e) => onChange(e.target.value as RollUnit)}
+      aria-label={label}
+      className="h-8 shrink-0 rounded-lg border border-input bg-transparent px-1.5 text-sm"
+    >
+      {ROLL_UNITS.map((u) => (
+        <option key={u} value={u}>
+          {ROLL_UNIT_LABELS.tr[u]}
+        </option>
+      ))}
+    </select>
   );
 }
 

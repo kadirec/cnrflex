@@ -93,6 +93,14 @@ export const formatNumber = (n: number) => numFmt.format(n);
 export const formatPercent = (n: number) => `${pctFmt.format(n)}%`;
 export const formatRate = (n: number) => `${numFmt.format(n)}%`;
 
+export function unitLabel(item: OfferItem): string {
+  return ROLL_UNIT_LABELS.tr[item.unit ?? "MT"];
+}
+
+export function formatQuantity(item: OfferItem): string {
+  return `${formatNumber(item.quantity)} ${unitLabel(item)}`;
+}
+
 export function formatPackage(item: OfferItem): string {
   if (!item.packageSize) return "";
   return `${formatNumber(item.packageSize)} ${ROLL_UNIT_LABELS.tr[item.packageUnit ?? "MT"]}`;

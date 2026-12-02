@@ -11,6 +11,8 @@ import {
   formatNumber,
   formatOfferDate,
   formatPackage,
+  formatQuantity,
+  unitLabel,
   formatPercent,
   formatRate,
 } from "@/lib/offer-calc";
@@ -86,14 +88,14 @@ export function OfferDocument({
     { key: "img", title: "ÜRÜN GÖRSELİ", w: 1.1 },
     { key: "code", title: "ÜRÜN KODU", w: 1.4 },
     { key: "name", title: "ÜRÜN ADI / AÇIKLAMA", w: 1.9 },
-    { key: "qty", title: "SİPARİŞ METRE", w: 0.9 },
+    { key: "qty", title: "SİPARİŞ\nMİKTARI", w: 0.9 },
     { key: "pkg", title: "PAKET\nBİLGİSİ", w: 0.9 },
     { key: "unit", title: "BİRİM FİYATI", w: 0.9 },
     ...insts.map((i) => ({ key: `c${i.count}`, title: `KREDİ KARTI\n${i.count} TAKSİT`, w: 1.15 })),
   ];
   const minRows = Math.max(0, 4 - items.length);
 
-  // Sol / sağ blokların genişliği (sağ blok "SİPARİŞ METRE" kolonuyla hizalı)
+  // Sol / sağ blokların genişliği (sağ blok "SİPARİŞ MİKTARI" kolonuyla hizalı)
   const leftW = productCols.slice(0, 3).reduce((a, c) => a + c.w, 0);
   const rightW = productCols.slice(3).reduce((a, c) => a + c.w, 0);
 
@@ -171,13 +173,14 @@ export function OfferDocument({
                 <Text>{it.name}</Text>
               </View>
               <View style={[s.cell, { flex: productCols[3].w }]}>
-                <Text style={s.center}>{formatNumber(it.quantity)}</Text>
+                <Text style={s.center}>{formatQuantity(it)}</Text>
               </View>
               <View style={[s.cell, { flex: productCols[4].w }]}>
                 <Text style={s.center}>{formatPackage(it)}</Text>
               </View>
               <View style={[s.cell, { flex: productCols[5].w }]}>
                 <Text style={s.center}>{formatMoney(it.unitPrice)}</Text>
+                <Text style={[s.center, { fontSize: 5.5, color: "#555" }]}>/ {unitLabel(it)}</Text>
               </View>
               {insts.map((inst, j) => (
                 <View key={inst.count} style={[s.cell, { flex: productCols[6 + j].w }]}>

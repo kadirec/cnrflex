@@ -192,6 +192,7 @@ export async function buildOfferDraft(fromQuoteId?: number): Promise<OfferDraft>
           name: it.name,
           image: it.image ?? null,
           quantity: fromRolls ?? parsed.total ?? 0,
+          unit: quoted ? "MT" : (catalog?.unit ?? "MT"),
           // Talepteki top sarımı her zaman metredir; yoksa üründeki değer ve birimi
           packageSize: quoted ?? catalog?.length ?? null,
           packageUnit: quoted ? "MT" : catalog?.unit,

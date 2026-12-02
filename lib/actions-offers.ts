@@ -22,6 +22,7 @@ const itemSchema = z.object({
   name: z.string().trim().min(1, "Ürün adı boş olamaz").max(300),
   image: z.string().max(1000).nullable().optional(),
   quantity: num(0, 100_000_000),
+  unit: z.enum(ROLL_UNITS).optional(),
   packageSize: num(0, 1_000_000).nullable().optional(),
   packageUnit: z.enum(ROLL_UNITS).optional(),
   unitPrice: num(0, 10_000_000),

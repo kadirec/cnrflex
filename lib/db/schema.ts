@@ -196,13 +196,15 @@ export type OfferItem = {
   code: string;
   name: string;
   image?: string | null;
-  /** Sipariş miktarı (metre) */
+  /** Sipariş miktarı (unit cinsinden) */
   quantity: number;
-  /** Paket bilgisi: birimine göre metre, adet veya paket */
+  /** Sipariş ve birim fiyat birimi; boşsa MT */
+  unit?: RollUnit;
+  /** Paket bilgisi (yalnızca gösterim, hesaba katılmaz) */
   packageSize?: number | null;
   /** packageSize birimi; boşsa MT */
   packageUnit?: RollUnit;
-  /** KDV hariç peşin birim fiyat */
+  /** KDV hariç peşin birim fiyat (1 unit için) */
   unitPrice: number;
   /** Taksit sayısına göre elle girilmiş kart birim fiyatı (boşsa orandan hesaplanır) */
   cardPrices?: Record<string, number>;
