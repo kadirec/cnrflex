@@ -75,6 +75,8 @@ export function OfferDocument({
   const st = { ...DEFAULT_OFFER_SETTINGS, ...offer.settings };
   const items = offer.items ?? [];
   const calc = computeOffer(items, st);
+  const currency = st.currency ?? "TRY";
+  const money = (n: number) => formatMoney(n, currency);
   const insts = st.showCard ? st.installments : [];
   const label = st.deferredLabel;
   const LABEL = label.toLocaleUpperCase("tr");
@@ -90,7 +92,7 @@ export function OfferDocument({
     { key: "name", title: "ÜRÜN ADI / AÇIKLAMA", w: 1.9 },
     { key: "qty", title: "SİPARİŞ\nMİKTARI", w: 0.9 },
     { key: "pkg", title: "PAKET\nBİLGİSİ", w: 0.9 },
-    { key: "unit", title: "BİRİM FİYATI", w: 0.9 },
+    { key: "unit", title: currency === "USD" ? "BİRİM FİYATI\n(USD)" : "BİRİM FİYATI", w: 0.9 },
     ...insts.map((i) => ({ key: `c${i.count}`, title: `KREDİ KARTI\n${i.count} TAKSİT`, w: 1.15 })),
   ];
   const minRows = Math.max(0, 4 - items.length);
@@ -179,12 +181,12 @@ export function OfferDocument({
                 <Text style={s.center}>{formatPackage(it)}</Text>
               </View>
               <View style={[s.cell, { flex: productCols[5].w }]}>
-                <Text style={s.center}>{formatMoney(it.unitPrice)}</Text>
+                <Text style={s.center}>{money(it.unitPrice)}</Text>
                 <Text style={[s.center, { fontSize: 5.5, color: "#555" }]}>/ {unitLabel(it)}</Text>
               </View>
               {insts.map((inst, j) => (
                 <View key={inst.count} style={[s.cell, { flex: productCols[6 + j].w }]}>
-                  <Text style={s.center}>{formatMoney(cardUnitPrice(it, inst))}</Text>
+                  <Text style={s.center}>{money(cardUnitPrice(it, inst))}</Text>
                 </View>
               ))}
             </View>
@@ -210,6 +212,11 @@ export function OfferDocument({
             }}
           >
             <Text style={{ fontSize: 6.5, marginBottom: 1 }}>NOT:</Text>
+            {currency === "USD" && (
+              <Text style={[s.bold, { fontSize: 6.5, lineHeight: 1.3 }]}>
+                • Fiyatlar ABD Doları (USD) cinsindendir.
+              </Text>
+            )}
             {notes.map((n, i) => (
               <Text key={i} style={{ fontSize: 6.5, lineHeight: 1.3 }}>
                 • {n}
@@ -222,15 +229,15 @@ export function OfferDocument({
               rows={[
                 {
                   label: "TOPLAM (KDV HARİÇ)",
-                  values: [calc.cash.subtotal, ...calc.card.slice(0, insts.length).map((c) => c.subtotal)].map(formatMoney),
+                  values: [calc.cash.subtotal, ...calc.card.slice(0, insts.length).map((c) => c.subtotal)].map(money),
                 },
                 {
                   label: "KDV",
-                  values: [calc.cash.vat, ...calc.card.slice(0, insts.length).map((c) => c.vat)].map(formatMoney),
+                  values: [calc.cash.vat, ...calc.card.slice(0, insts.length).map((c) => c.vat)].map(money),
                 },
                 {
                   label: "GENEL TOPLAM",
-                  values: [calc.cash.total, ...calc.card.slice(0, insts.length).map((c) => c.total)].map(formatMoney),
+                  values: [calc.cash.total, ...calc.card.slice(0, insts.length).map((c) => c.total)].map(money),
                   dark: NAVY,
                 },
               ]}
@@ -283,18 +290,18 @@ export function OfferDocument({
                 rows={[
                   { label: "VADE (GÜN)", values: calc.deferred.map((d) => `${d.days} gün`), boldValues: true, center: true },
                   { label: "VADE FARKI", values: calc.deferred.map((d) => formatPercent(d.rate)) },
-                  { label: "TOPLAM (KDV HARİÇ)", values: calc.deferred.map((d) => formatMoney(d.subtotal)) },
-                  { label: "KDV", values: calc.deferred.map((d) => formatMoney(d.vat)) },
-                  { label: "GENEL TOPLAM", values: calc.deferred.map((d) => formatMoney(d.total)), dark: TEAL },
+                  { label: "TOPLAM (KDV HARİÇ)", values: calc.deferred.map((d) => money(d.subtotal)) },
+                  { label: "KDV", values: calc.deferred.map((d) => money(d.vat)) },
+                  { label: "GENEL TOPLAM", values: calc.deferred.map((d) => money(d.total)), dark: TEAL },
                   {
                     label: `PEŞİNAT (${formatRate(st.downPaymentRate)})`,
-                    values: calc.deferred.map((d) => formatMoney(d.downPayment)),
+                    values: calc.deferred.map((d) => money(d.downPayment)),
                     boldValues: true,
                     light: true,
                   },
                   {
                     label: `${LABEL} YAZILACAK TUTAR`,
-                    values: calc.deferred.map((d) => formatMoney(d.remaining)),
+                    values: calc.deferred.map((d) => money(d.remaining)),
                     dark: NAVY_2,
                   },
                 ]}

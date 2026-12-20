@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { OfferConvertForm } from "@/components/panel/offer-convert-form";
 import { getOffer } from "@/lib/offers";
 import { listCustomerOptions, listSalesByOffer } from "@/lib/customers";
-import { offerSaleOptions } from "@/lib/offer-to-sale";
+import { offerCurrency, offerSaleOptions } from "@/lib/offer-to-sale";
 import { formatMoney, formatOfferNo } from "@/lib/offer-calc";
 import { formatSaleNo } from "@/lib/customer-calc";
 
@@ -47,6 +47,7 @@ export default async function ConvertOfferPage({ params }: { params: Promise<{ i
         customers={customers}
         defaultCustomerId={match?.id ?? null}
         options={offerSaleOptions(offer)}
+        currency={offerCurrency(offer)}
         newCustomer={{
           name: offer.customerName,
           contact: offer.contactPerson ?? "",

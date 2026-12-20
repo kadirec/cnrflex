@@ -1,5 +1,5 @@
 import { ROLL_UNIT_LABELS } from "@/lib/units";
-import type { OfferInstallment, OfferItem, OfferSettings } from "@/lib/db/schema";
+import type { OfferCurrency, OfferInstallment, OfferItem, OfferSettings } from "@/lib/db/schema";
 
 export const DEFAULT_OFFER_NOTES = [
   "Fiyatlarımıza KDV dahil değildir.",
@@ -9,7 +9,10 @@ export const DEFAULT_OFFER_NOTES = [
   "Olası fiyat değişikliği durumunda sipariş öncesi müşteriye bilgilendirme yapılacaktır.",
 ].join("\n");
 
+export const CURRENCY_SYMBOLS: Record<OfferCurrency, string> = { TRY: "₺", USD: "$" };
+
 export const DEFAULT_OFFER_SETTINGS: OfferSettings = {
+  currency: "TRY",
   vatRate: 20,
   showCard: true,
   installments: [
@@ -78,17 +81,14 @@ export function computeOffer(items: OfferItem[], s: OfferSettings): OfferComputa
   return { cash: withVat(base, s.vatRate), card, deferred };
 }
 
-const moneyFmt = new Intl.NumberFormat("tr-TR", {
-  style: "currency",
-  currency: "TRY",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+const moneyFormat = (currency: OfferCurrency) =>
+  new Intl.NumberFormat("tr-TR", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const moneyFmts: Record<OfferCurrency, Intl.NumberFormat> = { TRY: moneyFormat("TRY"), USD: moneyFormat("USD") };
 
 const numFmt = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
 const pctFmt = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
-export const formatMoney = (n: number) => moneyFmt.format(round2(n));
+export const formatMoney = (n: number, currency: OfferCurrency = "TRY") => moneyFmts[currency].format(round2(n));
 export const formatNumber = (n: number) => numFmt.format(n);
 export const formatPercent = (n: number) => `${pctFmt.format(n)}%`;
 export const formatRate = (n: number) => `${numFmt.format(n)}%`;

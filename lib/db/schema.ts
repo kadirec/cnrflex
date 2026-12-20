@@ -218,7 +218,11 @@ export type OfferInstallment = {
 
 export type OfferDeferredLabel = "Senet" | "Çek";
 
+export type OfferCurrency = "TRY" | "USD";
+
 export type OfferSettings = {
+  /** Teklifteki tüm fiyatların para birimi; boşsa TRY */
+  currency?: OfferCurrency;
   vatRate: number;
   showCard: boolean;
   installments: OfferInstallment[];

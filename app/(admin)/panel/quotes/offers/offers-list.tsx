@@ -65,7 +65,7 @@ export function OffersList({ rows }: { rows: Offer[] }) {
                 </span>
               </div>
               <div className="text-right text-sm font-semibold tabular-nums text-slate-900">
-                {formatMoney(calc.cash.total)}
+                {formatMoney(calc.cash.total, r.settings.currency)}
               </div>
               <div className="text-xs text-slate-600">{formatOfferDate(r.offerDate)}</div>
               <div className="flex items-center justify-end gap-1">

@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import { saveCustomer } from "@/lib/actions-customers";
 import { EMPTY_CUSTOMER } from "@/lib/customer-calc";
 import { formatMoney } from "@/lib/offer-calc";
+import { DecimalInput } from "@/components/panel/offer-settings-fields";
+import type { OfferCurrency } from "@/lib/db/schema";
 import type { CustomerOption } from "@/lib/customers";
 import type { OfferSaleOption } from "@/lib/offer-to-sale";
 
@@ -20,8 +22,10 @@ export function OfferConvertForm({
   customers,
   defaultCustomerId,
   options,
+  currency,
   newCustomer,
 }: {
+  currency: OfferCurrency;
   offerId: number;
   customers: CustomerOption[];
   defaultCustomerId: number | null;
@@ -40,6 +44,8 @@ export function OfferConvertForm({
   const [pending, startTransition] = useTransition();
   const [customer, setCustomer] = useState(defaultCustomerId ? String(defaultCustomerId) : "");
   const [option, setOption] = useState(options[0].key);
+  const [rate, setRate] = useState<number | null>(null);
+  const foreign = currency !== "TRY";
 
   const onContinue = () =>
     startTransition(async () => {
@@ -52,7 +58,8 @@ export function OfferConvertForm({
         setCustomer(String(res.id));
         toast.success("Cari oluşturuldu");
       }
-      router.push(`/panel/customers/${customerId}/sales/new?offer=${offerId}&option=${option}`);
+      const query = new URLSearchParams({ offer: String(offerId), option, ...(foreign && { rate: String(rate) }) });
+      router.push(`/panel/customers/${customerId}/sales/new?${query}`);
     });
 
   return (
@@ -103,7 +110,12 @@ export function OfferConvertForm({
                 {o.label}
                 {!o.inOffer && <span className="ml-2 text-xs font-normal text-slate-400">teklifte gösterilmedi</span>}
               </span>
-              <span className="tabular-nums font-semibold">{formatMoney(o.total)}</span>
+              <span className="text-right tabular-nums font-semibold">
+                {formatMoney(o.total, currency)}
+                {foreign && rate ? (
+                  <span className="block text-xs font-normal text-slate-500">≈ {formatMoney(o.total * rate)}</span>
+                ) : null}
+              </span>
             </label>
           ))}
           <p className="text-xs text-slate-500">
@@ -112,9 +124,27 @@ export function OfferConvertForm({
         </CardContent>
       </Card>
 
+      {foreign && (
+        <Card>
+          <CardHeader>
+            <CardTitle>3. Döviz kuru</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-900">
+              1 {currency} =
+              <DecimalInput value={rate} onChange={setRate} placeholder="Kuru girin" className="w-40" />
+              TL
+            </label>
+            <p className="text-xs text-slate-500">
+              Cari hesaplar TL tutulur; satış fiyatları bu kurla TL&apos;ye çevrilir. Kur satışın notuna yazılır.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="flex flex-wrap items-center justify-end gap-3">
         <p className="text-xs text-slate-500">Satış, sonraki ekranda &quot;Kaydet&quot; dediğinizde oluşur.</p>
-        <Button type="button" size="lg" onClick={onContinue} disabled={pending || !customer}>
+        <Button type="button" size="lg" onClick={onContinue} disabled={pending || !customer || (foreign && !rate)}>
           {pending ? "Hazırlanıyor…" : "Satış Formunu Aç"} <ArrowRight />
         </Button>
       </div>

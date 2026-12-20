@@ -30,6 +30,7 @@ const itemSchema = z.object({
 });
 
 const settingsSchema = z.object({
+  currency: z.enum(["TRY", "USD"]).default("TRY"),
   vatRate: num(0, 100),
   showCard: z.boolean(),
   installments: z

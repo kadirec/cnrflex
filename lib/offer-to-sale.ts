@@ -78,7 +78,7 @@ function variants(offer: Offer): Variant[] {
         inOffer,
         note:
           inOffer && s.downPaymentRate > 0
-            ? `Teklifteki peşinat (%${s.downPaymentRate}): ${formatMoney(d.downPayment)} — alındığında tahsilat olarak girin.`
+            ? `Teklifteki peşinat (%${s.downPaymentRate}): ${formatMoney(d.downPayment, s.currency)} — alındığında tahsilat olarak girin.`
             : undefined,
       });
     }
@@ -97,6 +97,8 @@ function saleItems(offer: Offer, prices: number[]): SaleItem[] {
   }));
 }
 
+export const offerCurrency = (offer: Offer) => settingsOf(offer).currency ?? "TRY";
+
 export function offerSaleOptions(offer: Offer): OfferSaleOption[] {
   const vatRate = settingsOf(offer).vatRate;
   return variants(offer).map((v) => ({
@@ -108,7 +110,10 @@ export function offerSaleOptions(offer: Offer): OfferSaleOption[] {
 }
 
 /** Tekliften, kaydedilmeden önce kontrol edilecek satış taslağı. */
-export function offerToSaleDraft(offer: Offer, optionKey: string, saleDate: string): SaleDraft {
+/** rate: 1 birim teklif para biriminin TL karşılığı (TL teklifte 1). Cari hesaplar TL tutulur. */
+export function offerToSaleDraft(offer: Offer, optionKey: string, saleDate: string, rate = 1): SaleDraft {
+  const currency = offerCurrency(offer);
+  const toTry = (n: number) => round2(n * rate);
   const all = variants(offer);
   const v = all.find((x) => x.key === optionKey) ?? all[0];
   return {
@@ -116,13 +121,19 @@ export function offerToSaleDraft(offer: Offer, optionKey: string, saleDate: stri
     kind: "sale",
     // Henüz teslim edilmedi: bakiyeye yansımaz
     status: "order",
-    items: saleItems(offer, v.prices),
+    items: saleItems(offer, v.prices.map(toTry)),
     vatRate: settingsOf(offer).vatRate,
-    notes: [`${formatOfferNo(offer.id, offer.offerDate)} numaralı tekliften oluşturuldu.`, v.note].filter(Boolean).join("\n"),
+    notes: [
+      `${formatOfferNo(offer.id, offer.offerDate)} numaralı tekliften oluşturuldu.`,
+      currency === "TRY" ? null : `Teklif ${currency} cinsindendi; kur: 1 ${currency} = ${formatMoney(rate)}.`,
+      v.note,
+    ]
+      .filter(Boolean)
+      .join("\n"),
     paymentMethod: v.paymentMethod,
     installments: v.installments,
     termDays: v.termDays,
-    financingFee: v.financingFee,
+    financingFee: toTry(v.financingFee),
     sourceOfferId: offer.id,
   };
 }

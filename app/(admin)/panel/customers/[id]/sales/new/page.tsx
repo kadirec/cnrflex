@@ -1,9 +1,9 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/panel/page-header";
 import { SaleForm } from "@/components/panel/sale-form";
 import { getCustomer } from "@/lib/customers";
 import { getOffer, getOfferDefaults, listOfferProducts } from "@/lib/offers";
-import { offerToSaleDraft } from "@/lib/offer-to-sale";
+import { offerCurrency, offerToSaleDraft } from "@/lib/offer-to-sale";
 import { sideLabels, todayIso } from "@/lib/customer-calc";
 
 export const metadata = { title: "Yeni Satış — Panel" };
@@ -13,7 +13,7 @@ export default async function NewSalePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ offer?: string; option?: string }>;
+  searchParams: Promise<{ offer?: string; option?: string; rate?: string }>;
 }) {
   const { id: idRaw } = await params;
   const id = Number(idRaw);
@@ -28,6 +28,9 @@ export default async function NewSalePage({
   const query = await searchParams;
   const offerId = Number(query.offer);
   const offer = customer.kind === "customer" && Number.isInteger(offerId) && offerId > 0 ? await getOffer(offerId) : undefined;
+  // Dövizli teklif kursuz satışa aktarılamaz; kur girilen ekrana geri dön
+  const rate = offer && offerCurrency(offer) !== "TRY" ? Number(query.rate) : 1;
+  if (offer && !(Number.isFinite(rate) && rate > 0)) redirect(`/panel/quotes/offers/${offer.id}/convert`);
   const blank = {
     saleDate: todayIso(),
     kind: "sale" as const,
@@ -53,7 +56,7 @@ export default async function NewSalePage({
         side={customer.kind}
         products={products}
         rates={defaults.settings}
-        initial={offer ? offerToSaleDraft(offer, query.option ?? "cash", todayIso()) : blank}
+        initial={offer ? offerToSaleDraft(offer, query.option ?? "cash", todayIso(), rate) : blank}
       />
     </div>
   );

@@ -15,9 +15,10 @@ import { ROLL_UNITS, ROLL_UNIT_LABELS, type RollUnit } from "@/lib/units";
 import { saveOffer } from "@/lib/actions-offers";
 import { uploadImage } from "@/lib/actions-upload";
 import type { OfferDraft, OfferProductOption } from "@/lib/offers";
-import type { OfferItem } from "@/lib/db/schema";
+import type { OfferCurrency, OfferItem } from "@/lib/db/schema";
 import {
   cardUnitPrice,
+  CURRENCY_SYMBOLS,
   computeOffer,
   formatMoney,
   formatPercent,
@@ -47,6 +48,9 @@ export function OfferForm({ offerId, initial, products }: Props) {
   }, [rowKeys]);
 
   const s = draft.settings;
+  const currency = s.currency ?? "TRY";
+  const symbol = CURRENCY_SYMBOLS[currency];
+  const money = (n: number) => formatMoney(n, currency);
   const calc = useMemo(() => computeOffer(draft.items, s), [draft.items, s]);
 
   const set = <K extends keyof OfferDraft>(key: K, value: OfferDraft[K]) => {
@@ -175,6 +179,17 @@ export function OfferForm({ offerId, initial, products }: Props) {
         <CardHeader className="flex flex-row items-center justify-between gap-3 flex-wrap">
           <CardTitle>Ürünler</CardTitle>
           <div className="flex items-center gap-2 flex-wrap">
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+              Para birimi
+              <select
+                value={currency}
+                onChange={(e) => set("settings", { ...s, currency: e.target.value as OfferCurrency })}
+                className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm font-semibold text-slate-900"
+              >
+                <option value="TRY">TL (₺)</option>
+                <option value="USD">Dolar ($)</option>
+              </select>
+            </label>
             <ProductPicker products={products} onPick={addProduct} />
             <Button type="button" variant="outline" onClick={addCustomRow}>
               <PackagePlus /> Serbest Satır
@@ -196,13 +211,13 @@ export function OfferForm({ offerId, initial, products }: Props) {
                     <th className="px-2 py-2">Ürün Adı / Açıklama</th>
                     <ColumnHead className="w-40" title="Paket Bilgisi" hint="Sadece bilgi" />
                     <ColumnHead className="w-44" title="Sipariş Miktarı" hint="Miktar ve birimi" />
-                    <ColumnHead className="w-32" title="Birim Fiyat ₺" hint="Peşin, KDV hariç" />
+                    <ColumnHead className="w-32" title={`Birim Fiyat ${symbol}`} hint="Peşin, KDV hariç" />
                     {s.showCard &&
                       s.installments.map((inst) => (
                         <ColumnHead
                           key={inst.count}
                           className="w-24"
-                          title={`${inst.count} Taksit ₺`}
+                          title={`${inst.count} Taksit ${symbol}`}
                           hint="Kart birim fiyatı"
                         />
                       ))}
@@ -280,9 +295,9 @@ export function OfferForm({ offerId, initial, products }: Props) {
                           );
                         })}
                       <td className="px-2 py-2 text-right font-medium tabular-nums pt-4">
-                        {formatMoney(lineTotal(it))}
+                        {money(lineTotal(it))}
                         <div className="mt-1 text-[11px] font-normal text-slate-500">
-                          {formatQuantity(it)} × {formatMoney(it.unitPrice)}
+                          {formatQuantity(it)} × {money(it.unitPrice)}
                         </div>
                       </td>
                       <td className="py-2">
@@ -305,6 +320,7 @@ export function OfferForm({ offerId, initial, products }: Props) {
                   fiyatı, sipariş biriminin (MT, Adet veya Paket) 1 tanesi için girin.
                 </p>
                 <p>Paket Bilgisi yalnızca teklifte ve PDF&apos;te gösterilir, hesaba katılmaz.</p>
+                <p>Para birimini değiştirmek girilmiş fiyatları çevirmez; fiyatlar {symbol} cinsinden okunur.</p>
                 {s.showCard && <p>Taksit fiyatları boş bırakılırsa birim fiyata taksit oranı eklenir (gri değer).</p>}
               </div>
             </div>
@@ -338,9 +354,9 @@ export function OfferForm({ offerId, initial, products }: Props) {
             title="Peşin / Kredi Kartı"
             columns={["Peşin", ...(s.showCard ? calc.card.map((c) => `${c.count} Taksit K.K`) : [])]}
             rows={[
-              ["Toplam (KDV Hariç)", [calc.cash.subtotal, ...(s.showCard ? calc.card.map((c) => c.subtotal) : [])].map(formatMoney)],
-              [`KDV (%${s.vatRate})`, [calc.cash.vat, ...(s.showCard ? calc.card.map((c) => c.vat) : [])].map(formatMoney)],
-              ["Genel Toplam", [calc.cash.total, ...(s.showCard ? calc.card.map((c) => c.total) : [])].map(formatMoney), true],
+              ["Toplam (KDV Hariç)", [calc.cash.subtotal, ...(s.showCard ? calc.card.map((c) => c.subtotal) : [])].map(money)],
+              [`KDV (%${s.vatRate})`, [calc.cash.vat, ...(s.showCard ? calc.card.map((c) => c.vat) : [])].map(money)],
+              ["Genel Toplam", [calc.cash.total, ...(s.showCard ? calc.card.map((c) => c.total) : [])].map(money), true],
             ]}
           />
           {s.showDeferred && calc.deferred.length > 0 && (
@@ -350,11 +366,11 @@ export function OfferForm({ offerId, initial, products }: Props) {
               rows={[
                 ["Vade (Gün)", calc.deferred.map((d) => `${d.days} gün`)],
                 ["Vade Farkı", calc.deferred.map((d) => formatPercent(d.rate))],
-                ["Toplam (KDV Hariç)", calc.deferred.map((d) => formatMoney(d.subtotal))],
-                ["KDV", calc.deferred.map((d) => formatMoney(d.vat))],
-                ["Genel Toplam", calc.deferred.map((d) => formatMoney(d.total)), true],
-                [`Peşinat (${formatRate(s.downPaymentRate)})`, calc.deferred.map((d) => formatMoney(d.downPayment))],
-                [`${s.deferredLabel} Yazılacak Tutar`, calc.deferred.map((d) => formatMoney(d.remaining)), true],
+                ["Toplam (KDV Hariç)", calc.deferred.map((d) => money(d.subtotal))],
+                ["KDV", calc.deferred.map((d) => money(d.vat))],
+                ["Genel Toplam", calc.deferred.map((d) => money(d.total)), true],
+                [`Peşinat (${formatRate(s.downPaymentRate)})`, calc.deferred.map((d) => money(d.downPayment))],
+                [`${s.deferredLabel} Yazılacak Tutar`, calc.deferred.map((d) => money(d.remaining)), true],
               ]}
             />
           )}
