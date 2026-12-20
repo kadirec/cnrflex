@@ -1,6 +1,6 @@
 export const siteConfig = {
   name: "CNR Seal",
-  url: "https://cnrseal.com",
+  url: "https://www.cnrseal.com",
   description: {
     tr: "PVC, TPE ve TPU bazlı fitil ve plastik profil tedariğinde modern çözüm ortağınız.",
     en: "Modern supply solutions: PVC, TPE and TPU based seal and plastic profile portfolio.",

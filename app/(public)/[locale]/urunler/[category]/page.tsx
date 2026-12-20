@@ -13,7 +13,7 @@ import { formatRoll, meterRollLength } from "@/lib/units";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { ProductItemListJsonLd } from "@/components/seo/ProductItemListJsonLd";
 import { getDictionary, hasLocale } from "../../dictionaries";
-import { buildAlternates, canonicalUrl } from "@/lib/seo";
+import { buildAlternates, canonicalUrl, clampDescription } from "@/lib/seo";
 import { localePath, localePrefix } from "@/lib/site";
 
 export async function generateMetadata(props: PageProps<"/[locale]/urunler/[category]">): Promise<Metadata> {
@@ -24,7 +24,7 @@ export async function generateMetadata(props: PageProps<"/[locale]/urunler/[cate
   const path = `/urunler/${category.slug}`;
   return {
     title: category.name[locale],
-    description: category.shortDescription[locale],
+    description: clampDescription(category.shortDescription[locale]),
     alternates: buildAlternates(locale, path),
     openGraph: { url: canonicalUrl(locale, path) },
   };
@@ -130,7 +130,6 @@ export default async function CategoryPage(props: PageProps<"/[locale]/urunler/[
                         fill
                         sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                         className="object-cover transition group-hover:scale-105"
-                        unoptimized
                       />
                     ) : (
                       <span className="font-display font-bold text-2xl text-brand-300">{product.code}</span>

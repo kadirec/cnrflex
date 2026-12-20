@@ -831,7 +831,6 @@ function PickerPanel({
                     fill
                     sizes="24px"
                     className="object-cover"
-                    unoptimized
                   />
                 ) : (
                   <span className="w-full h-full grid place-items-center bg-brand-100 text-brand-500 text-[9px] font-semibold uppercase">
@@ -874,7 +873,6 @@ function PickerPanel({
                       fill
                       sizes="(min-width: 1024px) 20vw, 40vw"
                       className={cn("object-cover transition", added && "opacity-95")}
-                      unoptimized
                     />
                   ) : (
                     <div className="w-full h-full grid place-items-center text-brand-300 font-display font-bold text-lg">
@@ -1021,7 +1019,6 @@ function BasketPanel({
                         fill
                         sizes="80px"
                         className="object-cover"
-                        unoptimized
                       />
                     ) : (
                       <div className="w-full h-full grid place-items-center text-[10px] text-brand-400 font-mono">

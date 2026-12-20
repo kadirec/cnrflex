@@ -54,7 +54,7 @@ export function RollCountDialog({ open, onOpenChange, product, locale, onConfirm
         <div className="flex gap-3 items-center rounded-lg border border-brand-100 bg-brand-50/60 p-3">
           <div className="relative w-16 h-16 shrink-0 rounded-md overflow-hidden bg-white ring-1 ring-brand-100">
             {product.image ? (
-              <Image src={product.image} alt={product.name} fill sizes="64px" className="object-cover" unoptimized />
+              <Image src={product.image} alt={product.name} fill sizes="64px" className="object-cover" />
             ) : (
               <div className="w-full h-full grid place-items-center text-[10px] text-brand-400 font-mono">
                 {product.code}

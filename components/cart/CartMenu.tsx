@@ -138,7 +138,6 @@ export function CartMenu({ locale, variant = "desktop" }: Props) {
                       fill
                       sizes="64px"
                       className="object-cover"
-                      unoptimized
                     />
                   ) : (
                     <div className="w-full h-full grid place-items-center text-[10px] text-brand-400 font-mono">

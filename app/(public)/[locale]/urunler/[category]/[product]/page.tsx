@@ -3,8 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 
-import { getProduct } from "@/lib/products";
-import { stripHtml } from "@/lib/sanitize";
+import { getProduct, getPickerProducts } from "@/lib/products";
 import { CustomRequestSection } from "@/components/sections/CustomRequestSection";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { AddToQuoteButton } from "@/components/product/add-to-quote-button";
@@ -15,7 +14,7 @@ import { ProductStickyBar } from "@/components/product/product-sticky-bar";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { ProductJsonLd } from "@/components/seo/ProductJsonLd";
 import { getDictionary, hasLocale } from "../../../dictionaries";
-import { buildAlternates, canonicalUrl } from "@/lib/seo";
+import { buildAlternates, canonicalUrl, productMetaDescription } from "@/lib/seo";
 import { localePath, localePrefix } from "@/lib/site";
 
 export async function generateMetadata(
@@ -27,9 +26,17 @@ export async function generateMetadata(
   if (!result) return {};
   const path = `/urunler/${result.category.slug}/${result.product.slug}`;
   const cover = result.product.image ?? result.product.images[0];
+  // Aynı adlı ürünlerin başlıkları ürün koduyla ayrışır
+  const name = result.product.name[locale];
+  const duplicated = (await getPickerProducts()).filter((p) => p.name[locale] === name).length > 1;
   return {
-    title: result.product.name[locale],
-    description: stripHtml(result.product.description[locale]).slice(0, 200),
+    title: duplicated ? `${name} ${result.product.code}` : name,
+    description: productMetaDescription({
+      name,
+      code: result.product.code,
+      category: result.category.name[locale],
+      html: result.product.description[locale],
+    }),
     alternates: buildAlternates(locale, path),
     openGraph: {
       url: canonicalUrl(locale, path),

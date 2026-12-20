@@ -80,5 +80,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  return entries;
+  // Her dilin adresi ayrı kayıt olmalı; alternates ikisinde de aynı
+  return entries.flatMap((entry) =>
+    locales.map((l) => ({ ...entry, url: entry.alternates!.languages![l]! })),
+  );
 }

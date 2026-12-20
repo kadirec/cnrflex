@@ -13,7 +13,7 @@ import { getDictionary, hasLocale } from "./dictionaries";
 import { locales, siteConfig } from "@/lib/site";
 import { getSiteSettings } from "@/lib/settings";
 import { getAllCategories, getPickerProducts } from "@/lib/products";
-import { buildAlternates, canonicalUrl } from "@/lib/seo";
+import { buildAlternates, canonicalUrl, clampDescription } from "@/lib/seo";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -36,9 +36,10 @@ export async function generateMetadata(props: LayoutProps<"/[locale]">): Promise
   if (!hasLocale(locale)) return {};
 
   const settings = await getSiteSettings();
-  const description =
+  const description = clampDescription(
     (locale === "tr" ? settings.defaultMetaDescriptionTr : settings.defaultMetaDescriptionEn) ||
-    siteConfig.description[locale];
+      siteConfig.description[locale],
+  );
   const defaultTitle =
     (locale === "tr" ? settings.defaultMetaTitleTr : settings.defaultMetaTitleEn) ||
     `${siteConfig.name} — ${locale === "tr" ? "Plastikte Modern Çözümler" : "Modern Solutions in Plastic"}`;

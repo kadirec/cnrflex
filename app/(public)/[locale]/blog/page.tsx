@@ -25,9 +25,8 @@ import { localePath, localePrefix } from "@/lib/site";
 export async function generateMetadata(props: PageProps<"/[locale]/blog">): Promise<Metadata> {
   const { locale } = await props.params;
   if (!hasLocale(locale)) return {};
-  const dict = await getDictionary(locale);
   return {
-    title: dict.nav.blog,
+    title: locale === "tr" ? "Blog – Fitil ve Conta Rehberleri" : "Blog – Seal and Gasket Guides",
     alternates: buildAlternates(locale, "/blog"),
     openGraph: { url: canonicalUrl(locale, "/blog") },
   };
@@ -151,7 +150,6 @@ export default async function BlogIndexPage(props: PageProps<"/[locale]/blog">) 
                           fill
                           sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                           className="object-cover transition group-hover:scale-105"
-                          unoptimized
                         />
                       ) : (
                         <div className="absolute inset-0 grid place-items-center p-6">

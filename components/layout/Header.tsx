@@ -418,7 +418,6 @@ export function Header({ locale, dict, categoryLinks, searchProducts }: Props) {
                                   fill
                                   sizes="48px"
                                   className="object-cover"
-                                  unoptimized
                                 />
                               )}
                             </span>

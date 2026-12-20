@@ -126,7 +126,6 @@ export function SimilarProductsCarousel({
                   fill
                   sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 85vw"
                   className="object-cover transition group-hover:scale-105"
-                  unoptimized
                 />
               ) : (
                 <span className="font-display font-bold text-2xl text-brand-300">{p.code}</span>

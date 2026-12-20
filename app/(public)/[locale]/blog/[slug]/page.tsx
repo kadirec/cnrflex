@@ -9,7 +9,7 @@ import { CustomRequestSection } from "@/components/sections/CustomRequestSection
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { BlogPostingJsonLd } from "@/components/seo/BlogPostingJsonLd";
 import { getDictionary, hasLocale } from "../../dictionaries";
-import { buildAlternates, canonicalUrl } from "@/lib/seo";
+import { buildAlternates, canonicalUrl, clampDescription } from "@/lib/seo";
 import { localePath, localePrefix } from "@/lib/site";
 
 export async function generateMetadata(props: PageProps<"/[locale]/blog/[slug]">): Promise<Metadata> {
@@ -22,7 +22,7 @@ export async function generateMetadata(props: PageProps<"/[locale]/blog/[slug]">
   const path = `/blog/${post.slug}`;
   return {
     title,
-    description: description ?? undefined,
+    description: description ? clampDescription(description) : undefined,
     alternates: buildAlternates(locale, path),
     openGraph: {
       type: "article",
@@ -92,7 +92,6 @@ export default async function BlogPostPage(props: PageProps<"/[locale]/blog/[slu
                 sizes="(max-width: 1024px) 100vw, 900px"
                 className="object-cover"
                 priority
-                unoptimized
               />
             </div>
           </div>

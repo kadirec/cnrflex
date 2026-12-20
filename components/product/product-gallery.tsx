@@ -76,7 +76,6 @@ export function ProductGallery({ images, alt, fallbackCode }: Props) {
         sizes="(min-width: 1024px) 600px, 100vw"
         className="object-contain p-4 md:p-6 transition group-hover:scale-[1.02]"
         priority={priority}
-        unoptimized
       />
       {overlay}
     </button>
@@ -191,7 +190,6 @@ export function ProductGallery({ images, alt, fallbackCode }: Props) {
                       fill
                       sizes="80px"
                       className="object-cover"
-                      unoptimized
                     />
                     {showOverflow && (
                       <span className="absolute inset-0 grid place-items-center bg-black/60 text-white text-xs font-semibold">
@@ -303,7 +301,6 @@ function Lightbox({
           sizes="90vw"
           className="object-contain"
           priority
-          unoptimized
         />
       </div>
     </div>
