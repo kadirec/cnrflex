@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition, useEffect } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, useTransition, useEffect } from "react";
 import { OfferSettingsFields, DecimalInput, Field } from "@/components/panel/offer-settings-fields";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { ROLL_UNITS, ROLL_UNIT_LABELS, type RollUnit } from "@/lib/units";
 import { saveOffer } from "@/lib/actions-offers";
+import { clearOfferDraft, offerDraftKey, readOfferDraft, writeOfferDraft } from "@/lib/offer-draft-storage";
 import { uploadImage } from "@/lib/actions-upload";
 import type { OfferDraft, OfferProductOption } from "@/lib/offers";
 import type { OfferCurrency, OfferItem } from "@/lib/db/schema";
@@ -34,18 +35,51 @@ type Props = {
   products: OfferProductOption[];
 };
 
-export function OfferForm({ offerId, initial, products }: Props) {
+const noopSubscribe = () => () => {};
+
+export function OfferForm(props: Props) {
+  // Yedek yalnızca tarayıcıda okunabilir; yüklenince form yedekle yeniden kurulur
+  const isClient = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  return <OfferEditor key={isClient ? "client" : "server"} {...props} isClient={isClient} />;
+}
+
+function OfferEditor({ offerId, initial, products, isClient }: Props & { isClient: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [draft, setDraft] = useState<OfferDraft>(initial);
-  const [dirty, setDirty] = useState(false);
+  const storageKey = offerDraftKey(offerId, initial.sourceQuoteId);
+  // Yeni teklifin başlangıcı (tarih, varsayılanlar) günden güne değiştiği için sürüm kontrolü yalnızca kayıtlıda
+  const base = offerId ? JSON.stringify(initial) : null;
+  const [restored] = useState(() => (isClient ? readOfferDraft(storageKey, base) : null));
+  const [showRestored, setShowRestored] = useState(restored !== null);
+  const [draft, setDraft] = useState<OfferDraft>(restored ?? initial);
+  const [dirty, setDirty] = useState(restored !== null);
   // Satır anahtarları: görsel yüklenirken satır silinse/eklense de doğru satır güncellensin
-  const [rowKeys, setRowKeys] = useState<string[]>(() => initial.items.map((_, i) => `row-${i}`));
+  const [rowKeys, setRowKeys] = useState<string[]>(() => draft.items.map((_, i) => `row-${i}`));
   const [uploading, setUploading] = useState<string[]>([]);
   const rowKeysRef = useRef(rowKeys);
   useEffect(() => {
     rowKeysRef.current = rowKeys;
   }, [rowKeys]);
+
+  useEffect(() => {
+    if (dirty) writeOfferDraft(storageKey, base, draft);
+  }, [dirty, draft, storageKey, base]);
+
+  // Yenileme / sekme kapatmada tarayıcı uyarsın
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const discardDraft = () => {
+    clearOfferDraft(storageKey);
+    setDraft(initial);
+    setRowKeys(initial.items.map(() => crypto.randomUUID()));
+    setDirty(false);
+    setShowRestored(false);
+  };
 
   const s = draft.settings;
   const currency = s.currency ?? "TRY";
@@ -123,6 +157,8 @@ export function OfferForm({ offerId, initial, products }: Props) {
       }
       toast.success(offerId ? "Teklif güncellendi" : "Teklif kaydedildi");
       setDirty(false);
+      setShowRestored(false);
+      clearOfferDraft(storageKey);
       if (!offerId) router.push(`/panel/quotes/offers/${res.id}`);
       else router.refresh();
     });
@@ -130,6 +166,21 @@ export function OfferForm({ offerId, initial, products }: Props) {
 
   return (
     <div className="space-y-6">
+      {showRestored && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>
+            <strong>Bu teklif kaydedilmedi.</strong> Yazdıklarınız geri yüklendi; kaydetmek ister misiniz?
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" onClick={onSave} disabled={pending || uploading.length > 0}>
+              <Save /> {pending ? "Kaydediliyor…" : "Kaydet"}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={discardDraft}>
+              {offerId ? "Değişiklikleri sil" : "Sil, boş başla"}
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <Card className="xl:col-span-2">
           <CardHeader>
